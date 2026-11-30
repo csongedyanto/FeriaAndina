@@ -1,0 +1,59 @@
+:global(body) {
+  margin: 0;
+  background: #f7f4ed;
+  color: #28251f;
+  font-family: system-ui, sans-serif;
+}
+
+.contenido {
+  box-sizing: border-box;
+  width: min(100%, 72rem);
+  margin-inline: auto;
+  padding: clamp(1.25rem, 5vw, 4rem);
+}
+
+.contenido h1 {
+  margin: 0 0 1.75rem;
+  font-family: Georgia, serif;
+  font-size: clamp(2rem, 5vw, 3.75rem);
+  font-weight: 500;
+}
+
+.grilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.tarjeta {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 1.25rem;
+  border: 1px solid #ded5c6;
+  border-radius: 0.75rem;
+  background: #fffdf8;
+}
+
+.nombre,
+.precio,
+.stock {
+  margin: 0;
+}
+
+.nombre {
+  font-size: 1.15rem;
+}
+
+.precio {
+  margin-top: 1rem;
+  color: #533626;
+  font-weight: 700;
+}
+
+.stock {
+  margin-top: 0.5rem;
+  color: #575047;
+}
