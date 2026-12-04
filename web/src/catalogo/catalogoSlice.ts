@@ -12,8 +12,15 @@ function esProducto(valor: unknown): valor is Producto {
 
 export const cargarProductos = createAsyncThunk(
   'catalogo/cargarProductos',
-  async (cooperativaId: number, { signal }): Promise<Producto[]> => {
+  async (
+    consulta: number | { cooperativaId: number; pagina: number },
+    { signal },
+  ): Promise<Producto[]> => {
+    const { cooperativaId, pagina } = typeof consulta === 'number'
+      ? { cooperativaId: consulta, pagina: 1 }
+      : consulta;
     const parametros = new URLSearchParams({ cooperativaId: String(cooperativaId) });
+    if (pagina > 1) parametros.set('pagina', String(pagina));
     const respuesta = await fetch(`/api/productos?${parametros}`, { signal });
 
     if (!respuesta.ok) {

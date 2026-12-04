@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { Producto } from '../types';
 import { useAppDispatch, useAppSelector } from '../hooks';
 import { cargarProductos } from './catalogoSlice';
 import { TarjetaProducto } from './TarjetaProducto';
@@ -13,21 +14,25 @@ export function Catalogo({ cooperativaId }: { cooperativaId: number }) {
 function CatalogoCooperativa({ cooperativaId }: { cooperativaId: number }) {
   const dispatch = useAppDispatch();
   const { productos, estado } = useAppSelector((state) => state.catalogo);
-  const [carrito, setCarrito] = useState<Record<number, number>>({});
+  const [carrito, setCarrito] = useState<Record<number, { producto: Producto; cantidad: number }>>({});
+  const [pagina, setPagina] = useState(1);
   const [enviando, setEnviando] = useState(false);
   const [revision, setRevision] = useState(0);
   const [aviso, setAviso] = useState<{ texto: string; error: boolean }>();
   const envioEnCurso = useRef(false);
 
   useEffect(() => {
-    const solicitud = dispatch(cargarProductos(cooperativaId));
+    const solicitud = dispatch(cargarProductos({ cooperativaId, pagina }));
     return () => solicitud.abort();
-  }, [dispatch, cooperativaId, revision]);
+  }, [dispatch, cooperativaId, pagina, revision]);
 
-  const seleccion = productos.flatMap((producto) => {
-    const cantidad = carrito[producto.id] ?? 0;
-    return cantidad > 0 ? [{ producto, cantidad }] : [];
-  });
+  const productosVisibles = new Map(productos.map((producto) => [producto.id, producto]));
+  const seleccion = Object.values(carrito)
+    .filter(({ cantidad }) => cantidad > 0)
+    .map(({ producto, cantidad }) => ({
+      producto: productosVisibles.get(producto.id) ?? producto,
+      cantidad,
+    }));
   const total = seleccion.reduce((suma, { producto, cantidad }) => suma + producto.precio * cantidad, 0);
   const disponible = seleccion.every(({ producto, cantidad }) => cantidad <= producto.stock);
 
@@ -72,31 +77,46 @@ function CatalogoCooperativa({ cooperativaId }: { cooperativaId: number }) {
 
   return (
     <>
+      <nav className={estilos.navegacion} aria-label="Navegación de Feria Andina">
+        <a href="#productos">Catálogo</a>
+        <a href="#pedido">Tu pedido ({seleccion.reduce((suma, item) => suma + item.cantidad, 0)})</a>
+      </nav>
       {aviso && <p role={aviso.error ? 'alert' : 'status'}>{aviso.texto}</p>}
       {(estado === 'inicial' || estado === 'cargando') && <p role="status">Cargando productos…</p>}
       {estado === 'error' && <p role="alert">No pudimos cargar el catálogo.</p>}
-      {estado === 'listo' && (productos.length === 0 ? (
+      {estado === 'listo' && (productos.length === 0 && pagina === 1 ? (
         <p role="status">Esta cooperativa todavía no tiene productos.</p>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 24rem), 1fr))', gap: '1.25rem', alignItems: 'start' }}>
-          <ul className={estilos.grilla} aria-label="Productos">
+        <div className={estilos.distribucion}>
+          <section id="productos" aria-label="Catálogo">
+            <div className={estilos.paginacion}>
+              <button type="button" disabled={enviando || pagina === 1} onClick={() => setPagina((actual) => actual - 1)}>Anterior</button>
+              <span>Página {pagina}</span>
+              <button type="button" disabled={enviando || productos.length < 20} onClick={() => setPagina((actual) => actual + 1)}>Siguiente</button>
+            </div>
+            {productos.length === 0 && <p>No hay productos en esta página.</p>}
+            <ul className={estilos.grilla} aria-label="Productos">
             {productos.map((producto) => (
-              <li key={producto.id} style={{ display: 'grid', gap: '0.5rem' }}>
+              <li key={producto.id} className={estilos.ficha}>
                 <TarjetaProducto producto={producto} />
                 <button
                   type="button"
-                  disabled={enviando || (carrito[producto.id] ?? 0) >= producto.stock}
+                  disabled={enviando || (carrito[producto.id]?.cantidad ?? 0) >= producto.stock}
                   onClick={() => setCarrito((actual) => ({
                     ...actual,
-                    [producto.id]: Math.min((actual[producto.id] ?? 0) + 1, producto.stock),
+                    [producto.id]: {
+                      producto,
+                      cantidad: Math.min((actual[producto.id]?.cantidad ?? 0) + 1, producto.stock),
+                    },
                   }))}
                 >
                   Agregar al pedido
                 </button>
               </li>
             ))}
-          </ul>
-          <section className={estilos.tarjeta} aria-labelledby="titulo-pedido">
+            </ul>
+          </section>
+          <section id="pedido" className={estilos.tarjeta} aria-labelledby="titulo-pedido">
             <h2 id="titulo-pedido" className={estilos.nombre}>Tu pedido</h2>
             {seleccion.length === 0 ? <p>Todavía no agregaste productos.</p> : (
               <ul>
@@ -109,7 +129,10 @@ function CatalogoCooperativa({ cooperativaId }: { cooperativaId: number }) {
                       aria-label={`Quitar una unidad de ${producto.nombre}`}
                       onClick={() => setCarrito((actual) => ({
                         ...actual,
-                        [producto.id]: Math.max(0, (actual[producto.id] ?? 0) - 1),
+                        [producto.id]: {
+                          producto,
+                          cantidad: Math.max(0, (actual[producto.id]?.cantidad ?? 0) - 1),
+                        },
                       }))}
                     >
                       Quitar

@@ -1,7 +1,7 @@
 :global(body) {
   margin: 0;
-  background: #f7f4ed;
-  color: #28251f;
+  background: #f0f6f7;
+  color: #142f39;
   font-family: system-ui, sans-serif;
 }
 
@@ -32,9 +32,9 @@
   box-sizing: border-box;
   height: 100%;
   padding: 1.25rem;
-  border: 1px solid #ded5c6;
+  border: 1px solid #c7dde0;
   border-radius: 0.75rem;
-  background: #fffdf8;
+  background: #ffffff;
 }
 
 .nombre,
@@ -49,11 +49,69 @@
 
 .precio {
   margin-top: 1rem;
-  color: #533626;
+  color: #0a654f;
   font-weight: 700;
 }
 
 .stock {
   margin-top: 0.5rem;
-  color: #575047;
+  color: #3e626a;
+}
+
+.navegacion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 0 0 1.25rem;
+  padding: 0.8rem 1rem;
+  background: #173d4a;
+  border-radius: 0.75rem;
+}
+
+.navegacion a {
+  color: #ffffff;
+  font-weight: 650;
+  text-underline-offset: 0.2em;
+}
+
+.distribucion {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.ficha {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.paginacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+}
+
+.contenido button {
+  padding: 0.5rem 0.85rem;
+  border: 0;
+  border-radius: 0.45rem;
+  font: inherit;
+  font-weight: 650;
+  color: #fff;
+  background: #0a654f;
+  cursor: pointer;
+}
+
+.contenido button:disabled {
+  background: #dce9eb;
+  color: #425e66;
+  cursor: default;
+}
+
+.contenido :is(a, button):focus-visible {
+  outline: 3px solid #208b7c;
+  outline-offset: 3px;
 }
