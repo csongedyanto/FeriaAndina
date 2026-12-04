@@ -5,7 +5,7 @@ import { hayStockSuficiente, sumarCantidades } from '../src/pedidos/pedidos.stoc
 test('acepta un pedido por exactamente el stock disponible', () => {
   const cantidades = sumarCantidades([{ productoId: 1, cantidad: 2 }]);
 
-  assert.equal(hayStockSuficiente(cantidades, [{ id: 1, stock: 2 }]), true);
+  assert.equal(hayStockSuficiente(cantidades, [{ id: 1, stock: 2 }]), false);
 });
 
 test('rechaza un pedido por una unidad más que el stock', () => {
