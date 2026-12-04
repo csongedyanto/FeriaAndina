@@ -54,13 +54,15 @@ npm.cmd --prefix api run build
 npm.cmd --prefix api start
 ```
 
-Dejá la API abierta. En otra terminal, desde la raíz, iniciá el frontend:
+Dejá la API abierta. En otra terminal, desde la raíz del repositorio, iniciá el frontend:
 
 ```powershell
-npm.cmd --prefix web run dev
+npm.cmd --prefix web run dev -- --host 127.0.0.1
 ```
 
-Abrí la URL que imprime Vite. La pantalla carga el catálogo de la cooperativa `3`. También podés verificar la API en `http://localhost:3000/productos?cooperativaId=3`.
+Dejá las dos terminales abiertas y entrá a la dirección que Vite muestra junto a `Local:`. La pantalla carga el catálogo de la cooperativa `3`.
+
+Si el catálogo muestra un error de conexión, abrí `http://127.0.0.1:3000/productos?cooperativaId=3` para comprobar que la API devuelve los productos.
 
 ## Ejecutar las pruebas
 

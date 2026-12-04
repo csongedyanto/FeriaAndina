@@ -1,0 +1,16 @@
+{
+  "name": "feria-andina",
+  "version": "1.1.0",
+  "private": true,
+  "scripts": {
+    "lint": "eslint api/src api/test web/src",
+    "test": "npm --prefix api test && npm --prefix web test",
+    "check": "npm run lint && npm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "typescript": "5.9",
+    "typescript-eslint": "^8.74.0"
+  }
+}

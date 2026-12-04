@@ -1,0 +1,116 @@
+openapi: 3.1.0
+info:
+  title: Feria Andina API
+  version: 1.1.0
+
+servers:
+  - url: http://127.0.0.1:3000
+
+paths:
+  /productos:
+    get:
+      summary: Lista productos de una cooperativa
+      description: Devuelve hasta 20 productos por página, ordenados por nombre e ID.
+      parameters:
+        - name: cooperativaId
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/EnteroPositivo' }
+        - name: pagina
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        '200':
+          description: Lista de productos. Puede estar vacía.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 20
+                items: { $ref: '#/components/schemas/Producto' }
+        '400':
+          description: Cooperativa o página inválida.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
+  /pedidos:
+    post:
+      summary: Crea un pedido en estado pendiente y descuenta stock
+      description: Si un producto aparece más de una vez, se suman sus cantidades antes de comprobar el stock.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cooperativaId, items]
+              properties:
+                cooperativaId: { $ref: '#/components/schemas/EnteroPositivo' }
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [productoId, cantidad]
+                    properties:
+                      productoId: { $ref: '#/components/schemas/EnteroPositivo' }
+                      cantidad: { $ref: '#/components/schemas/EnteroPositivo' }
+            example:
+              cooperativaId: 3
+              items:
+                - { productoId: 1, cantidad: 1 }
+      responses:
+        '201':
+          description: Pedido creado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { $ref: '#/components/schemas/EnteroPositivo' }
+        '400':
+          description: Datos inválidos, pedido vacío o producto de otra cooperativa.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: La cooperativa o un producto no existe.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: Stock insuficiente.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
+components:
+  schemas:
+    EnteroPositivo:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+    Producto:
+      type: object
+      required: [id, nombre, precio, stock, categoria]
+      properties:
+        id: { $ref: '#/components/schemas/EnteroPositivo' }
+        nombre: { type: string }
+        precio: { type: number, minimum: 0 }
+        stock: { type: integer, minimum: 0 }
+        categoria: { type: string }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+  responses:
+    ErrorInterno:
+      description: Error interno del servidor.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
