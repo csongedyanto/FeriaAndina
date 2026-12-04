@@ -4,8 +4,8 @@ import { crearRouterPedidos } from './pedidos/pedidos.routes.js';
 import { crearRouterProductos } from './productos/productos.routes.js';
 import type { BaseProductos } from './productos/productos.servicio.js';
 
-const manejarError: ErrorRequestHandler = (error, _req, res, _next) => {
-  console.error(error);
+const manejarError: ErrorRequestHandler = (_error, _req, res, _next) => {
+  console.error('Error interno del servidor');
   res.status(500).json({ error: 'Error interno del servidor' });
 };
 
