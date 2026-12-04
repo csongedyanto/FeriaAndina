@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import type { Pool } from 'pg';
-
-type ItemPedido = {
-  productoId: number;
-  cantidad: number;
-};
+import {
+  hayStockSuficiente,
+  sumarCantidades,
+  type ItemPedido,
+} from './pedidos.stock.js';
 
 function esEnteroPositivo(valor: unknown): valor is number {
   return typeof valor === 'number'
@@ -30,12 +30,7 @@ async function crearPedido(
   cooperativaId: number,
   items: ItemPedido[],
 ): Promise<number> {
-  const cantidades = new Map<number, number>();
-
-  for (const { productoId, cantidad } of items) {
-    cantidades.set(productoId, (cantidades.get(productoId) ?? 0) + cantidad);
-  }
-
+  const cantidades = sumarCantidades(items);
   const cliente = await db.connect();
 
   try {
@@ -71,10 +66,8 @@ async function crearPedido(
       throw new ErrorPedido(400, 'Uno de los productos pertenece a otra cooperativa');
     }
 
-    for (const producto of productos.rows) {
-      if ((cantidades.get(producto.id) ?? 0) > producto.stock) {
-        throw new ErrorPedido(409, 'Stock insuficiente para el producto solicitado');
-      }
+    if (!hayStockSuficiente(cantidades, productos.rows)) {
+      throw new ErrorPedido(409, 'Stock insuficiente para el producto solicitado');
     }
 
     const pedido = await cliente.query<{ id: number }>(
@@ -131,6 +124,7 @@ export function crearRouterPedidos(db: Pick<Pool, 'connect'>) {
         res.status(error.estadoHttp).json({ error: error.message });
         return;
       }
+
       next(error);
     }
   });

@@ -5,7 +5,7 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/src/servidor.js",
-    "test": "npm run build && node --test dist/test/productos.test.js dist/test/pedidos.test.js"
+    "test": "npm run build && node --test dist/test/productos.test.js dist/test/pedidos.test.js dist/test/pedidos.stock.test.js"
   },
   "dependencies": {
     "express": "^5.3.0",
