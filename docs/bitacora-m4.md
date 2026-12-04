@@ -26,10 +26,14 @@
 | La función puede devolver un importe negativo si recibe un descuento superior al 100 %. | Correcto | La fórmula multiplica el precio por `1 - descuento` y no valida el rango. Con precio `100`, cantidad `1` y descuento `1.2`, el resultado es `-20`. Falta acordar cómo debe responder la función ante ese dato. |
 | El redondeo debería hacerse por ítem antes de sumar. | Discutible | El código redondea el total al final. Redondear por ítem puede cambiar el resultado y el test del PR usa un solo producto. Antes de cambiar la implementación, hay que confirmar qué regla de redondeo corresponde. |
 
-- Mi observación: pendiente de completar con un hallazgo de mi revisión del PR.
+- Mi observación: los tests del PR prueban el carrito vacío y el carrito con un solo producto. Agregaría una prueba con dos productos distintos, uno de $100 y otro de $150, para verificar que el total sea $250.
 
 ## Seguridad
 
-- npm audit: pendiente de ejecutar y registrar el resultado.
-- Vulnerabilidad corregida: pendiente de identificar y corregir (categoría OWASP: pendiente).
-- Test que lo demuestra: pendiente de registrar el resultado antes y después de la corrección.
+## Seguridad
+
+- npm audit: ejecuté la auditoría en `api` y `web`. Ambos reportes devolvieron `found 0 vulnerabilities`.
+- Revisión de secretos: no encontré archivos `.env` en el historial de Git ni coincidencias con los patrones revisados de tokens, claves privadas o conexiones a PostgreSQL con contraseña.
+- Control de acceso (OWASP A01:2025): `GET /productos` y `POST /pedidos` aceptan solicitudes sin identificación. Queda por confirmar si crear pedidos debe requerir un usuario autenticado.
+- Vulnerabilidad corregida: el manejador de errores registraba el objeto de error completo, que podía contener datos internos. Se cambió por un mensaje fijo y se mantuvo la respuesta HTTP `500`. Categoría OWASP A09:2025, fallas de registro y alertas de seguridad.
+- Test que lo demuestra: `api/test/errores.test.ts`. Antes del cambio dio `pass 0`, `fail 1`, porque el registro recibió el error completo. Después dio `pass 1`, `fail 0`, porque recibió únicamente el mensaje fijo.
