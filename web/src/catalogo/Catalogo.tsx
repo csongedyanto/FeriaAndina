@@ -16,6 +16,7 @@ function CatalogoCooperativa({ cooperativaId }: { cooperativaId: number }) {
   const { productos, estado } = useAppSelector((state) => state.catalogo);
   const [carrito, setCarrito] = useState<Record<number, { producto: Producto; cantidad: number }>>({});
   const [pagina, setPagina] = useState(1);
+  const [vista, setVista] = useState<'catalogo' | 'pedido'>('catalogo');
   const [enviando, setEnviando] = useState(false);
   const [revision, setRevision] = useState(0);
   const [aviso, setAviso] = useState<{ texto: string; error: boolean }>();
@@ -78,23 +79,29 @@ function CatalogoCooperativa({ cooperativaId }: { cooperativaId: number }) {
   return (
     <>
       <nav className={estilos.navegacion} aria-label="Navegación de Feria Andina">
-        <a href="#productos">Catálogo</a>
-        <a href="#pedido">Tu pedido ({seleccion.reduce((suma, item) => suma + item.cantidad, 0)})</a>
+        <button type="button" aria-pressed={vista === 'catalogo'} onClick={() => setVista('catalogo')}>
+          Catálogo
+        </button>
+        <button type="button" aria-pressed={vista === 'pedido'} onClick={() => setVista('pedido')}>
+          Tu pedido ({seleccion.reduce((suma, item) => suma + item.cantidad, 0)})
+        </button>
       </nav>
       {aviso && <p role={aviso.error ? 'alert' : 'status'}>{aviso.texto}</p>}
       {(estado === 'inicial' || estado === 'cargando') && <p role="status">Cargando productos…</p>}
       {estado === 'error' && <p role="alert">No pudimos cargar el catálogo.</p>}
-      {estado === 'listo' && (productos.length === 0 && pagina === 1 ? (
-        <p role="status">Esta cooperativa todavía no tiene productos.</p>
-      ) : (
+      {estado === 'listo' && (
         <div className={estilos.distribucion}>
-          <section id="productos" aria-label="Catálogo">
+          <section id="productos" aria-label="Catálogo" hidden={vista !== 'catalogo'}>
             <div className={estilos.paginacion}>
               <button type="button" disabled={enviando || pagina === 1} onClick={() => setPagina((actual) => actual - 1)}>Anterior</button>
               <span>Página {pagina}</span>
               <button type="button" disabled={enviando || productos.length < 20} onClick={() => setPagina((actual) => actual + 1)}>Siguiente</button>
             </div>
-            {productos.length === 0 && <p>No hay productos en esta página.</p>}
+            {productos.length === 0 && (
+              <p role="status">{pagina === 1
+                ? 'Esta cooperativa todavía no tiene productos.'
+                : 'No hay productos en esta página.'}</p>
+            )}
             <ul className={estilos.grilla} aria-label="Productos">
             {productos.map((producto) => (
               <li key={producto.id} className={estilos.ficha}>
@@ -116,7 +123,7 @@ function CatalogoCooperativa({ cooperativaId }: { cooperativaId: number }) {
             ))}
             </ul>
           </section>
-          <section id="pedido" className={estilos.tarjeta} aria-labelledby="titulo-pedido">
+          <section id="pedido" className={estilos.tarjeta} aria-labelledby="titulo-pedido" hidden={vista !== 'pedido'}>
             <h2 id="titulo-pedido" className={estilos.nombre}>Tu pedido</h2>
             {seleccion.length === 0 ? <p>Todavía no agregaste productos.</p> : (
               <ul>
@@ -148,7 +155,7 @@ function CatalogoCooperativa({ cooperativaId }: { cooperativaId: number }) {
             </button>
           </section>
         </div>
-      ))}
+      )}
     </>
   );
 }
