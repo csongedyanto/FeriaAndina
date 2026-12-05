@@ -6,9 +6,11 @@ import {
 } from '../productos/productos.routes.js';
 import {
   buscarProductoDeCooperativa,
+  crearProducto,
   listarProductos,
   type BaseProductos,
 } from '../productos/productos.servicio.js';
+import { leerProductoNuevo } from './producto.validacion.js';
 import { cooperativaDeSesion, exigirRol, exigirSesion } from '../sesiones/sesiones.routes.js';
 import type { BaseSesiones } from '../sesiones/sesiones.servicio.js';
 
@@ -25,6 +27,17 @@ export function crearRouterGestion(dbProductos: BaseProductos, dbSesiones: BaseS
     }
 
     res.json(await listarProductos(dbProductos, cooperativaDeSesion(res), desplazamiento));
+  });
+
+  router.post('/productos', async (req, res) => {
+    const lectura = leerProductoNuevo(req.body);
+    if ('error' in lectura) {
+      res.status(400).json({ error: lectura.error });
+      return;
+    }
+
+    const producto = await crearProducto(dbProductos, cooperativaDeSesion(res), lectura.producto);
+    res.status(201).location(`/gestion/productos/${producto.id}`).json(producto);
   });
 
   router.get('/productos/:id', async (req, res) => {

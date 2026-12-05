@@ -7,12 +7,13 @@ export type Producto = {
 };
 
 export type BaseProductos = {
-  query: (sql: string, parametros: number[]) => Promise<{ rows: Producto[] }>;
+  query: (sql: string, parametros: Array<number | string>) => Promise<{ rows: Producto[] }>;
 };
 
 export const PRODUCTOS_POR_PAGINA = 20;
 
-const COLUMNAS_PRODUCTO = `SELECT id, nombre, precio::double precision AS precio, stock, categoria
+const CAMPOS_PRODUCTO = 'id, nombre, precio::double precision AS precio, stock, categoria';
+const COLUMNAS_PRODUCTO = `SELECT ${CAMPOS_PRODUCTO}
        FROM productos`;
 
 export async function listarProductos(
@@ -41,4 +42,20 @@ export async function buscarProductoDeCooperativa(
     [productoId, cooperativaId],
   );
   return rows[0] ?? null;
+}
+
+export type ProductoNuevo = Omit<Producto, 'id'>;
+
+export async function crearProducto(
+  db: BaseProductos,
+  cooperativaId: number,
+  producto: ProductoNuevo,
+): Promise<Producto> {
+  const { rows } = await db.query(
+    `INSERT INTO productos (cooperativa_id, nombre, precio, stock, categoria)
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING ${CAMPOS_PRODUCTO}`,
+    [cooperativaId, producto.nombre, producto.precio, producto.stock, producto.categoria],
+  );
+  return rows[0];
 }

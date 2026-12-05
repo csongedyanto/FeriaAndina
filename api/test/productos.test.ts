@@ -12,7 +12,7 @@ test('GET /productos filtra por cooperativa y pagina de a 20', async () => {
     stock: 3,
     categoria: 'Textil',
   };
-  const consultas: Array<{ sql: string; parametros: number[] }> = [];
+  const consultas: Array<{ sql: string; parametros: Array<number | string> }> = [];
   const app = crearApp({
     async query(sql, parametros) {
       consultas.push({ sql, parametros });
