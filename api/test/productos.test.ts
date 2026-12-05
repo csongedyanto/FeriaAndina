@@ -26,7 +26,7 @@ test('GET /productos filtra por cooperativa y pagina de a 20', async () => {
   assert.equal(consultas.length, 1);
   assert.deepEqual(consultas[0].parametros, [3, 20, 20]);
   assert.match(consultas[0].sql, /SELECT id, nombre, precio::double precision AS precio, stock, categoria\s+FROM productos/);
-  assert.match(consultas[0].sql, /WHERE cooperativa_id = \$1\s+ORDER BY nombre, id\s+LIMIT \$2 OFFSET \$3/);
+  assert.match(consultas[0].sql, /WHERE cooperativa_id = \$1 AND dado_de_baja_en IS NULL\s+ORDER BY nombre, id\s+LIMIT \$2 OFFSET \$3/);
 });
 
 test('usa la primera página si pagina no se envía y devuelve una lista vacía si no hay productos', async () => {

@@ -129,6 +129,36 @@ type EstadoAlta = {
   creado?: Producto;
 };
 
+export const darDeBajaProducto = createAsyncThunk<
+  Producto,
+  { token: string; producto: Producto },
+  { rejectValue: string }
+>('gestion/darDeBajaProducto', async ({ token, producto }, { dispatch, rejectWithValue }) => {
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(`/api/gestion/productos/${producto.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    return rejectWithValue('No pudimos conectar con el servidor.');
+  }
+  if (respuesta.status === 401) {
+    sessionStorage.removeItem(CLAVE_TOKEN);
+    dispatch(sesionVencida());
+    return rejectWithValue('Tu sesión venció.');
+  }
+  if (respuesta.status === 404) return rejectWithValue('El producto ya no está disponible.');
+  if (respuesta.status !== 204) return rejectWithValue('No pudimos dar de baja el producto. Probá de nuevo.');
+  return producto;
+});
+
+type EstadoBaja = {
+  estado: 'inactivo' | 'enviando' | 'error' | 'listo';
+  error?: string;
+  producto?: Producto;
+};
+
 type EstadoEdicion = {
   estado: 'inactivo' | 'enviando' | 'error' | 'guardado';
   error?: string;
@@ -141,22 +171,34 @@ type EstadoGestion = {
   solicitudActual?: string;
   alta: EstadoAlta;
   edicion: EstadoEdicion;
+  baja: EstadoBaja;
 };
 
 const estadoInicial: EstadoGestion = { productos: [], estado: 'inicial', alta: { estado: 'inactivo' },
   edicion: { estado: 'inactivo' },
+  baja: { estado: 'inactivo' },
 };
 
 const gestionSlice = createSlice({
   name: 'gestion',
   initialState: estadoInicial,
   reducers: {
-    edicionCancelada: (state) => {
+    avisosLimpios: (state) => {
       state.edicion = { estado: 'inactivo' };
+      state.baja = { estado: 'inactivo' };
     },
   },
   extraReducers: (builder) => {
     builder
+      .addCase(darDeBajaProducto.pending, (state) => {
+        state.baja = { estado: 'enviando' };
+      })
+      .addCase(darDeBajaProducto.fulfilled, (state, action) => {
+        state.baja = { estado: 'listo', producto: action.payload };
+      })
+      .addCase(darDeBajaProducto.rejected, (state, action) => {
+        state.baja = { estado: 'error', error: action.payload ?? 'No pudimos dar de baja el producto. Probá de nuevo.' };
+      })
       .addCase(modificarProducto.pending, (state) => {
         state.edicion = { estado: 'enviando' };
       })
@@ -195,5 +237,5 @@ const gestionSlice = createSlice({
   },
 });
 
-export const { edicionCancelada } = gestionSlice.actions;
+export const { avisosLimpios } = gestionSlice.actions;
 export default gestionSlice.reducer;

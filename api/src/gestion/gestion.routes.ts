@@ -8,6 +8,7 @@ import {
   agregarStock,
   buscarProductoDeCooperativa,
   crearProducto,
+  darDeBajaProducto,
   listarProductos,
   modificarProducto,
   type BaseProductos,
@@ -106,6 +107,20 @@ export function crearRouterGestion(dbProductos: BaseProductos, dbSesiones: BaseS
       return;
     }
     res.json(producto);
+  });
+
+  router.delete('/productos/:id', async (req, res) => {
+    const id = leerId(req.params.id);
+    if (id === null) {
+      res.status(400).json({ error: 'id inválido' });
+      return;
+    }
+
+    if (!(await darDeBajaProducto(dbProductos, cooperativaDeSesion(res), id))) {
+      res.status(404).json(NO_ENCONTRADO);
+      return;
+    }
+    res.status(204).end();
   });
 
   return router;

@@ -1,33 +1,60 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../hooks';
 import { TarjetaProducto } from '../catalogo/TarjetaProducto';
+import type { Producto } from '../types';
 import estilos from '../catalogo/Catalogo.module.css';
 import { AgregarStock } from './AgregarStock';
 import { AltaProducto } from './AltaProducto';
 import { FormularioProducto } from './FormularioProducto';
-import { cargarMisProductos, edicionCancelada, modificarProducto } from './gestionSlice';
+import { avisosLimpios, cargarMisProductos, darDeBajaProducto, modificarProducto } from './gestionSlice';
 
 export function Gestion({ token }: { token: string }) {
   const dispatch = useAppDispatch();
-  const { productos, estado, edicion } = useAppSelector((state) => state.gestion);
+  const { productos, estado, edicion, baja } = useAppSelector((state) => state.gestion);
   const [pagina, setPagina] = useState(1);
   const [recarga, setRecarga] = useState(0);
   const [editando, setEditando] = useState<number | null>(null);
   const [sumando, setSumando] = useState<number | null>(null);
   const [stockAgregado, setStockAgregado] = useState<string | null>(null);
+  const [confirmando, setConfirmando] = useState<number | null>(null);
+  const bajando = useRef(false);
 
   function editar(id: number | null) {
-    dispatch(edicionCancelada());
+    dispatch(avisosLimpios());
+    setConfirmando(null);
     setStockAgregado(null);
     setSumando(null);
     setEditando(id);
   }
 
   function sumarStock(id: number | null) {
-    dispatch(edicionCancelada());
+    dispatch(avisosLimpios());
     setStockAgregado(null);
+    setConfirmando(null);
     setEditando(null);
     setSumando(id);
+  }
+
+  function preguntarBaja(id: number | null) {
+    dispatch(avisosLimpios());
+    setStockAgregado(null);
+    setSumando(null);
+    setEditando(null);
+    setConfirmando(id);
+  }
+
+  async function confirmarBaja(producto: Producto) {
+    if (bajando.current) return;
+    bajando.current = true;
+    try {
+      const resultado = await dispatch(darDeBajaProducto({ token, producto }));
+      setConfirmando(null);
+      if (darDeBajaProducto.fulfilled.match(resultado) || resultado.payload === 'El producto ya no está disponible.') {
+        setRecarga((actual) => actual + 1);
+      }
+    } finally {
+      bajando.current = false;
+    }
   }
 
   useEffect(() => {
@@ -43,6 +70,10 @@ export function Gestion({ token }: { token: string }) {
         <p role="status">Se guardaron los cambios de «{edicion.guardado.nombre}».</p>
       )}
       {stockAgregado && <p role="status">{stockAgregado}</p>}
+      {baja.estado === 'listo' && baja.producto && (
+        <p role="status">Se dio de baja «{baja.producto.nombre}».</p>
+      )}
+      {baja.estado === 'error' && <p role="alert">{baja.error}</p>}
       {(estado === 'inicial' || estado === 'cargando') && <p role="status">Cargando productos…</p>}
       {estado === 'error' && <p role="alert">No pudimos cargar los productos de tu cooperativa.</p>}
       {estado === 'listo' && (
@@ -102,6 +133,21 @@ export function Gestion({ token }: { token: string }) {
                         onClick={() => sumarStock(producto.id)}
                       >
                         Agregar stock
+                      </button>
+                    )}
+                    {confirmando === producto.id ? (
+                      <div role="group" aria-label={`Confirmar baja de ${producto.nombre}`}>
+                        <p>¿Dar de baja «{producto.nombre}»? Deja de aparecer en el catálogo.</p>
+                        <button type="button" disabled={baja.estado === 'enviando'} onClick={() => confirmarBaja(producto)}>
+                          {baja.estado === 'enviando' ? 'Dando de baja…' : 'Confirmar baja'}
+                        </button>
+                        <button type="button" disabled={baja.estado === 'enviando'} onClick={() => preguntarBaja(null)}>
+                          Cancelar
+                        </button>
+                      </div>
+                    ) : (
+                      <button type="button" aria-label={`Dar de baja ${producto.nombre}`} onClick={() => preguntarBaja(producto.id)}>
+                        Dar de baja
                       </button>
                     )}
                   </>

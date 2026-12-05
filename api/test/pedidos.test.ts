@@ -4,6 +4,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import { Pool } from 'pg';
 import request from 'supertest';
 import { crearApp } from '../src/app.js';
+import { instalarEsquema } from './esquema.js';
 
 const url = process.env.DATABASE_URL_TEST;
 
@@ -28,40 +29,12 @@ before(async () => {
   await db.query(`CREATE SCHEMA ${esquema}`);
   esquemaCreado = true;
 
-  await db.query(`
-    CREATE TABLE cooperativas (
-      id integer PRIMARY KEY,
-      nombre text NOT NULL
-    );
-
-    CREATE TABLE productos (
-      id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-      cooperativa_id integer NOT NULL REFERENCES cooperativas(id),
-      nombre text NOT NULL,
-      precio numeric(10, 2) NOT NULL CHECK (precio >= 0),
-      stock integer NOT NULL CHECK (stock >= 0),
-      categoria text NOT NULL
-    );
-
-    CREATE TABLE pedidos (
-      id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-      cooperativa_id integer NOT NULL REFERENCES cooperativas(id),
-      estado text NOT NULL DEFAULT 'pendiente'
-        CHECK (estado IN ('pendiente', 'preparado'))
-    );
-
-    CREATE TABLE items_pedido (
-      id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-      pedido_id integer NOT NULL REFERENCES pedidos(id),
-      producto_id integer NOT NULL REFERENCES productos(id),
-      cantidad integer NOT NULL CHECK (cantidad > 0)
-    );
-  `);
+  await instalarEsquema(db);
 });
 
 beforeEach(async () => {
   await db.query(`
-    TRUNCATE items_pedido, pedidos, productos, cooperativas RESTART IDENTITY;
+    TRUNCATE items_pedido, pedidos, productos, sesiones, usuarios, cooperativas RESTART IDENTITY;
 
     INSERT INTO cooperativas (id, nombre)
     VALUES (3, 'Cooperativa de prueba');
@@ -119,4 +92,14 @@ test('POST /pedidos devuelve 400 si la cantidad es cero', async () => {
 test('POST /pedidos devuelve 409 si el stock es insuficiente', async () => {
   await enviarPedido(3).expect(409, { error: 'Stock insuficiente para el producto solicitado' });
   await verificarQueNoHuboCambios();
+});
+test('POST /pedidos responde 404 con un producto dado de baja y no crea el pedido ni descuenta stock', async () => {
+  await db.query('UPDATE productos SET dado_de_baja_en = now() WHERE id = 1');
+
+  await enviarPedido(1).expect(404, { error: 'Uno de los productos no existe' });
+
+  const pedidos = await db.query('SELECT count(*)::int AS total FROM pedidos');
+  const producto = await db.query('SELECT stock FROM productos WHERE id = 1');
+  assert.equal(pedidos.rows[0].total, 0);
+  assert.equal(producto.rows[0].stock, 2);
 });
