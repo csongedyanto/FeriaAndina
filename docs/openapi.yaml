@@ -88,7 +88,77 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '500': { $ref: '#/components/responses/ErrorInterno' }
 
+  /sesiones:
+    post:
+      summary: Inicia sesión con email y clave
+      security: []
+      description: >-
+        Crea una sesión que vence 8 horas después en el servidor. El rol y el
+        cooperativaId de la respuesta salen del usuario guardado, no de la solicitud.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credenciales' }
+            example:
+              email: cooperativa@example.com
+              clave: clave-de-ejemplo
+      responses:
+        '201':
+          description: Sesión creada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SesionCreada' }
+        '400':
+          description: Faltan el email o la clave, o tienen un formato inválido.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401':
+          description: >-
+            Email o clave incorrectos. La respuesta es la misma si el email no existe
+            o si la clave no coincide.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: Email o clave incorrectos
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
+  /sesiones/actual:
+    get:
+      summary: Devuelve el usuario de la sesión actual
+      security:
+        - sesion: []
+      responses:
+        '200':
+          description: Sesión vigente.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [usuario]
+                properties:
+                  usuario: { $ref: '#/components/schemas/Usuario' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+    delete:
+      summary: Cierra la sesión actual
+      description: Después de cerrarla, el mismo token recibe 401.
+      security:
+        - sesion: []
+      responses:
+        '204':
+          description: Sesión cerrada.
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
 components:
+  securitySchemes:
+    sesion:
+      type: http
+      scheme: bearer
+      description: 'Token que devuelve POST /sesiones. Se envía en el header Authorization: Bearer <token>.'
   schemas:
     EnteroPositivo:
       type: integer
@@ -103,14 +173,46 @@ components:
         precio: { type: number, minimum: 0 }
         stock: { type: integer, minimum: 0 }
         categoria: { type: string }
+    Credenciales:
+      type: object
+      required: [email, clave]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        clave: { type: string, minLength: 1, maxLength: 128 }
+    Usuario:
+      type: object
+      required: [id, email, rol, cooperativaId]
+      properties:
+        id: { $ref: '#/components/schemas/EnteroPositivo' }
+        email: { type: string, format: email }
+        rol: { type: string, enum: [cooperativa, comprador] }
+        cooperativaId:
+          description: Cooperativa vinculada a la cuenta. Es null para el rol comprador.
+          oneOf:
+            - { $ref: '#/components/schemas/EnteroPositivo' }
+            - { type: 'null' }
+    SesionCreada:
+      type: object
+      required: [token, expiraEn, usuario]
+      properties:
+        token: { type: string }
+        expiraEn: { type: string, format: date-time }
+        usuario: { $ref: '#/components/schemas/Usuario' }
     Error:
       type: object
       required: [error]
       properties:
         error: { type: string }
   responses:
+    NoAutenticado:
+      description: Falta el token, no corresponde a una sesión o la sesión venció.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: Sesión ausente, inválida o vencida
     ErrorInterno:
-      description: Error interno del servidor.
+      description: Error interno del servidor, por ejemplo una falla de la base de datos. El mensaje es genérico.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
