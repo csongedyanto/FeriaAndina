@@ -73,9 +73,26 @@ Defecto encontrado y corregido: en una primera pasada, al cambiar de cuenta en l
 
 Todos con 0 fallas, ESLint sin errores, Node 24.23.0 y PostgreSQL 17.
 
+## CI remota
+
+Workflow `CI` (job «Calidad»: `npm ci` y `npm run check` con PostgreSQL), en verde en los PR hacia `modulo6`:
+
+| PR | Rama | Commit | Corrida |
+|---|---|---|---|
+| [#19](https://github.com/csongedyanto/FeriaAndina/pull/19) | `hu-04-editar-producto` | `d4420a4` | [47463291244](https://github.com/csongedyanto/FeriaAndina/actions/runs/47463291244) |
+| [#20](https://github.com/csongedyanto/FeriaAndina/pull/20) | `hu-05-baja-producto` | `a6963d7` | [47463528075](https://github.com/csongedyanto/FeriaAndina/actions/runs/47463528075) |
+| [#21](https://github.com/csongedyanto/FeriaAndina/pull/21) | `hu-06-pedido-comprador` | `edc9703` | [47463541116](https://github.com/csongedyanto/FeriaAndina/actions/runs/47463541116) |
+| [#22](https://github.com/csongedyanto/FeriaAndina/pull/22) | `hu-07-pedidos-cooperativa` | `ebcdff8` | [47463551760](https://github.com/csongedyanto/FeriaAndina/actions/runs/47463551760) |
+| [#23](https://github.com/csongedyanto/FeriaAndina/pull/23) | `hu-08-estado-pedido` | `5c39bc2` | [47463560247](https://github.com/csongedyanto/FeriaAndina/actions/runs/47463560247) |
+| [#24](https://github.com/csongedyanto/FeriaAndina/pull/24) | `hu-09-ventas-mes` | `76efcf3` | [47463570370](https://github.com/csongedyanto/FeriaAndina/actions/runs/47463570370) |
+| [#25](https://github.com/csongedyanto/FeriaAndina/pull/25) | `t-10-verificacion-final` | `b3a80c2` | [47463580890](https://github.com/csongedyanto/FeriaAndina/actions/runs/47463580890) |
+
+La corrida del PR #25 (evento `pull_request`) terminó en verde el 2026-12-05 a las 01:48 UTC, sobre `b3a80c2`. Los PR #19 a #24 se fusionaron en `modulo6`. Los commits de documentación agregados después al PR #25 necesitan su propia corrida.
+
 ## Pendiente o no verificado
 
-- CI remota: no se pudo verificar. Las ramas se entregan en un bundle porque el push desde esta sesión responde 403. Quedan por ver la CI del PR hacia `modulo6`, la del PR de `modulo6` hacia `main` y la de `main` después de fusionar.
+- CI hacia `main`: pendiente. Falta la corrida del PR de `modulo6` hacia `main` y la de `main` después del merge.
+- CI del último commit del PR #25: pendiente hasta que se publique.
 - Los comandos de PowerShell del README no se ejecutaron en Windows; se verificaron sus equivalentes en Linux.
 - La vista móvil se probó con un viewport emulado de 390 × 844 en Chrome, no en un teléfono real.
 - La compra concurrente se verificó por API y con la prueba automatizada, no con dos pestañas del navegador.

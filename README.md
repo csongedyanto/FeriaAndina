@@ -100,4 +100,5 @@ npm.cmd --prefix web test
 - `api/sql/` contiene los scripts de la base de desarrollo.
 - `api/test/` contiene las pruebas unitarias y de integración de la API.
 - `web/` contiene el catálogo y las pruebas del frontend.
-- `docs/` contiene la documentación y las bitácoras de los módulos.
+- `docs/` contiene la documentación y las bitácoras de los módulos. `docs/bitacora.md`, `docs/impacto.md` y `docs/cheatsheet.md` resumen el uso de IA del Módulo 6.
+- `.agents/skills/` contiene la biblioteca de prompts del proyecto.
