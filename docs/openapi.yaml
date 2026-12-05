@@ -218,6 +218,46 @@ paths:
         '404': { $ref: '#/components/responses/NoEncontrado' }
         '500': { $ref: '#/components/responses/ErrorInterno' }
 
+  /gestion/productos/{id}/stock:
+    post:
+      summary: Suma unidades al stock de un producto de la cooperativa de la sesión
+      description: >-
+        Suma las unidades al stock guardado en una sola operación de la base (stock = stock + unidades), así no
+        se pierden ventas ni otras altas simultáneas. Si el body trae cooperativaId, se ignora. Un producto de otra
+        cooperativa responde igual que uno inexistente. Con datos inválidos no cambia nada.
+      security:
+        - sesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdProducto'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [unidades]
+              properties:
+                unidades: { type: integer, minimum: 1, maximum: 2147483647 }
+            example:
+              unidades: 3
+      responses:
+        '200':
+          description: Producto con el stock actualizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Producto' }
+        '400':
+          description: ID inválido, unidades que no son un entero positivo o un stock resultante mayor a 2147483647.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: Las unidades deben ser un número entero mayor a 0
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
   /sesiones:
     post:
       summary: Inicia sesión con email y clave
