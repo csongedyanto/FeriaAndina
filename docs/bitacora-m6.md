@@ -89,9 +89,15 @@ Workflow `CI` (job «Calidad»: `npm ci` y `npm run check` con PostgreSQL), en v
 
 La corrida original del PR #25 pasó sobre `b3a80c2`. La [corrida del último commit](https://github.com/csongedyanto/FeriaAndina/actions/runs/47464666192), `1b97093`, también terminó en verde. Los PR #19 a #25 se fusionaron en `modulo6`.
 
+### Integración en `main`
+
+| Evento | Commit | Resultado |
+|---|---|---|
+| PR de `modulo6` a `main` ([#27](https://github.com/csongedyanto/FeriaAndina/pull/27)) | `cd6d6c3` | [CI en verde](https://github.com/csongedyanto/FeriaAndina/actions/runs/47465446414) |
+| Push a `main` después del merge del #27 | `4e6d3fb` | [CI en verde](https://github.com/csongedyanto/FeriaAndina/actions/runs/47465609169) |
+
 ## Pendiente o no verificado
 
-- CI hacia `main`: pendiente. Falta la corrida del PR de `modulo6` hacia `main` y la de `main` después del merge.
 - Los comandos de PowerShell del README no se ejecutaron en Windows; se verificaron sus equivalentes en Linux.
 - La vista móvil se probó con un viewport emulado de 390 × 844 en Chrome, no en un teléfono real.
 - La compra concurrente se verificó por API y con la prueba automatizada, no con dos pestañas del navegador.
