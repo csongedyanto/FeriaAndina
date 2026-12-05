@@ -21,7 +21,7 @@ npm.cmd --prefix web ci
 ## Base de desarrollo
 
 1. Creá una base vacía llamada `feriaAndina`. Si ya existe en tu máquina, para un ensayo limpio podés crear `feria_andina_m5` y usar ese nombre en `DATABASE_URL`.
-2. Abrí Query Tool en la base nueva y ejecutá, en este orden, `api/sql/productos.sql`, `api/sql/pedidos.sql`, `api/sql/usuarios.sql` y después las migraciones del Módulo 6: `api/sql/productos-baja.sql` y `api/sql/pedidos-comprador.sql`. Si la base ya tenía los tres primeros scripts, ejecutá solo las migraciones que falten, en ese orden y una sola vez.
+2. Abrí Query Tool en la base nueva y ejecutá, en este orden, `api/sql/productos.sql`, `api/sql/pedidos.sql`, `api/sql/usuarios.sql` y después las migraciones del Módulo 6: `api/sql/productos-baja.sql`, `api/sql/pedidos-comprador.sql` y `api/sql/pedidos-estados.sql`. Si la base ya tenía los tres primeros scripts, ejecutá solo las migraciones que falten, en ese orden y una sola vez.
 3. Cargá estos datos de demostración:
 
 ```sql

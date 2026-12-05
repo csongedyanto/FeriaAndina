@@ -14,7 +14,12 @@ import {
   type BaseProductos,
 } from '../productos/productos.servicio.js';
 import { leerCambiosProducto, leerProductoNuevo, leerUnidades } from './producto.validacion.js';
-import { listarPedidosDeCooperativa, type BaseConsultas } from './pedidos.gestion.js';
+import {
+  avanzarEstadoPedido,
+  esEstadoDestino,
+  listarPedidosDeCooperativa,
+  type BaseConsultas,
+} from './pedidos.gestion.js';
 import { cooperativaDeSesion, exigirRol, exigirSesion } from '../sesiones/sesiones.routes.js';
 import type { BaseSesiones } from '../sesiones/sesiones.servicio.js';
 
@@ -137,6 +142,30 @@ export function crearRouterGestion(
       }
 
       res.json(await listarPedidosDeCooperativa(dbPedidos, cooperativaDeSesion(res), desplazamiento));
+    });
+
+    router.patch('/pedidos/:id', async (req, res) => {
+      const id = leerId(req.params.id);
+      if (id === null) {
+        res.status(400).json({ error: 'id inválido' });
+        return;
+      }
+      const estado: unknown = req.body?.estado;
+      if (!esEstadoDestino(estado)) {
+        res.status(400).json({ error: 'El estado debe ser preparado o entregado' });
+        return;
+      }
+
+      const resultado = await avanzarEstadoPedido(dbPedidos, cooperativaDeSesion(res), id, estado);
+      if ('error' in resultado) {
+        if (resultado.error === 'no-encontrado') {
+          res.status(404).json({ error: 'Pedido no encontrado' });
+          return;
+        }
+        res.status(409).json({ error: `El pedido está ${resultado.actual} y no puede pasar a ${estado}` });
+        return;
+      }
+      res.json(resultado);
     });
   }
 

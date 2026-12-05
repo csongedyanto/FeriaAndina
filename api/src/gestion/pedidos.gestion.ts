@@ -13,6 +13,7 @@ export type PedidoCooperativa = {
   id: number;
   estado: string;
   comprador: string | null;
+  entregadoEn: Date | null;
   total: number;
   items: ItemPedidoCooperativa[];
 };
@@ -23,6 +24,7 @@ const CONSULTA_PEDIDOS = `
   SELECT pedido.id,
          pedido.estado,
          usuario.email AS comprador,
+         pedido.entregado_en AS "entregadoEn",
          sum(item.cantidad * item.precio_unitario)::double precision AS total,
          json_agg(json_build_object(
            'productoId', item.producto_id,
@@ -49,4 +51,48 @@ export async function listarPedidosDeCooperativa(
     [cooperativaId, PEDIDOS_POR_PAGINA, desplazamiento],
   );
   return rows;
+}
+
+export type EstadoDestino = 'preparado' | 'entregado';
+
+const ESTADO_PREVIO: Record<EstadoDestino, string> = { preparado: 'recibido', entregado: 'preparado' };
+
+export function esEstadoDestino(valor: unknown): valor is EstadoDestino {
+  return valor === 'preparado' || valor === 'entregado';
+}
+
+/**
+ * El UPDATE solo cambia el pedido si sigue en el estado previo, así dos solicitudes
+ * simultáneas no pueden aplicar la misma transición dos veces.
+ */
+export async function avanzarEstadoPedido(
+  db: BaseConsultas,
+  cooperativaId: number,
+  pedidoId: number,
+  estado: EstadoDestino,
+): Promise<PedidoCooperativa | { error: 'no-encontrado' } | { error: 'transicion'; actual: string }> {
+  const cambio = await db.query<{ id: number }>(
+    `UPDATE pedidos
+        SET estado = $3::text,
+            entregado_en = CASE WHEN $3::text = 'entregado' THEN now() ELSE entregado_en END
+      WHERE id = $1 AND cooperativa_id = $2 AND estado = $4
+      RETURNING id`,
+    [pedidoId, cooperativaId, estado, ESTADO_PREVIO[estado]],
+  );
+
+  if (cambio.rows.length === 0) {
+    const { rows } = await db.query<{ estado: string }>(
+      'SELECT estado FROM pedidos WHERE id = $1 AND cooperativa_id = $2',
+      [pedidoId, cooperativaId],
+    );
+    return rows[0] ? { error: 'transicion', actual: rows[0].estado } : { error: 'no-encontrado' };
+  }
+
+  const { rows } = await db.query<PedidoCooperativa>(
+    `${CONSULTA_PEDIDOS}
+      WHERE pedido.id = $1 AND pedido.cooperativa_id = $2
+      GROUP BY pedido.id, usuario.email`,
+    [pedidoId, cooperativaId],
+  );
+  return rows[0];
 }

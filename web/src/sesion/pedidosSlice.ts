@@ -48,12 +48,32 @@ export const cargarPedidos = createAsyncThunk<
   return datos;
 });
 
+export const avanzarPedido = createAsyncThunk<
+  PedidoCooperativa,
+  { token: string; id: number; estado: 'preparado' | 'entregado' },
+  { rejectValue: string }
+>('pedidos/avanzar', async ({ token, id, estado }, { dispatch, rejectWithValue }) => {
+  const respuesta = await pedirConSesion(`/api/gestion/pedidos/${id}`, token, dispatch, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ estado }),
+  });
+  if (respuesta === 'sin-sesion') return rejectWithValue('Tu sesión venció.');
+  if (respuesta === 'sin-conexion') return rejectWithValue('No pudimos conectar con el servidor.');
+  const datos: unknown = await respuesta.json().catch(() => undefined);
+  if (respuesta.ok && esPedido(datos)) return datos;
+  const mensaje = typeof datos === 'object' && datos !== null && 'error' in datos
+    && typeof datos.error === 'string' ? datos.error : 'No pudimos cambiar el estado del pedido.';
+  return rejectWithValue(mensaje);
+});
+
 type EstadoPedidos = {
   pedidos: PedidoCooperativa[];
   estado: 'inicial' | 'cargando' | 'listo' | 'error';
+  cambio: { estado: 'inactivo' | 'enviando' | 'error' | 'listo'; pedidoId?: number; error?: string };
 };
 
-const estadoInicial: EstadoPedidos = { pedidos: [], estado: 'inicial' };
+const estadoInicial: EstadoPedidos = { pedidos: [], estado: 'inicial', cambio: { estado: 'inactivo' } };
 
 const pedidosSlice = createSlice({
   name: 'pedidos',
@@ -71,6 +91,20 @@ const pedidosSlice = createSlice({
       .addCase(cargarPedidos.rejected, (state, action) => {
         if (action.meta.aborted) return;
         state.estado = 'error';
+      })
+      .addCase(avanzarPedido.pending, (state, action) => {
+        state.cambio = { estado: 'enviando', pedidoId: action.meta.arg.id };
+      })
+      .addCase(avanzarPedido.fulfilled, (state, action) => {
+        state.pedidos = state.pedidos.map((pedido) => (pedido.id === action.payload.id ? action.payload : pedido));
+        state.cambio = { estado: 'listo', pedidoId: action.payload.id };
+      })
+      .addCase(avanzarPedido.rejected, (state, action) => {
+        state.cambio = {
+          estado: 'error',
+          pedidoId: action.meta.arg.id,
+          error: action.payload ?? 'No pudimos cambiar el estado del pedido.',
+        };
       });
   },
 });
