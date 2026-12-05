@@ -22,11 +22,8 @@ export function crearApp(
   app.use(express.json());
   app.use(crearRouterProductos(db));
 
-  if (dbPedidos) {
-    app.use(crearRouterPedidos(dbPedidos));
-  }
-
   if (dbSesiones) {
+    if (dbPedidos) app.use(crearRouterPedidos(dbPedidos, dbSesiones));
     app.use(crearRouterSesiones(dbSesiones));
     app.use('/gestion', crearRouterGestion(db, dbSesiones));
   }

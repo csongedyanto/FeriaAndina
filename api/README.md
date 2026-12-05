@@ -3,7 +3,7 @@
 API de Express y PostgreSQL para consultar productos, crear pedidos e iniciar sesión.
 
 - `GET /productos?cooperativaId=3` lista los productos de una cooperativa.
-- `POST /pedidos` crea un pedido y actualiza el stock.
+- `POST /pedidos` exige sesión de comprador: crea el pedido en estado `recibido` con el comprador de la sesión, guarda el precio unitario de cada ítem y descuenta stock. Responde 401 sin sesión, 403 a una cooperativa y 409 sin cambios si no alcanza el stock.
 - `POST /sesiones` inicia sesión con email y clave y devuelve un token que vence en 8 horas.
 - `GET /sesiones/actual` devuelve el usuario de la sesión enviada en `Authorization: Bearer <token>`.
 - `DELETE /sesiones/actual` cierra esa sesión.

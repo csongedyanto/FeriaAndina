@@ -194,8 +194,12 @@ describe('rutas públicas sin cambios', () => {
     await request(app).get('/productos?cooperativaId=4').expect(200, [poncho]);
   });
 
-  test('POST /pedidos sigue funcionando sin sesión', async () => {
+  test('POST /pedidos exige sesión de comprador desde HU-06', async () => {
     await request(app).post('/pedidos')
+      .send({ cooperativaId: 4, items: [{ productoId: 3, cantidad: 1 }] })
+      .expect(401, NO_AUTENTICADO);
+    await request(app).post('/pedidos')
+      .set('Authorization', `Bearer ${await tokenDe('comprador@example.com')}`)
       .send({ cooperativaId: 4, items: [{ productoId: 3, cantidad: 1 }] })
       .expect(201, { id: 1 });
   });
@@ -498,7 +502,7 @@ describe('DELETE /gestion/productos/{id}', () => {
   test('conserva el producto y los ítems de pedidos anteriores', async () => {
     await db.query(`
       INSERT INTO pedidos (cooperativa_id) VALUES (3);
-      INSERT INTO items_pedido (pedido_id, producto_id, cantidad) VALUES (1, 1, 2);
+      INSERT INTO items_pedido (pedido_id, producto_id, cantidad, precio_unitario) VALUES (1, 1, 2, 2800);
     `);
 
     await darDeBaja(1, await tokenDe('coop3@example.com')).expect(204);

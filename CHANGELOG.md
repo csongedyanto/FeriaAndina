@@ -19,6 +19,8 @@ El formato sigue Keep a Changelog y el proyecto usa Semantic Versioning.
 
 ### Changed
 
+- `POST /pedidos` exige sesión de comprador (401 sin sesión, 403 para cooperativas), guarda `comprador_id` de la sesión, el estado inicial `recibido` y el precio unitario de cada ítem (`api/sql/pedidos-comprador.sql`). El catálogo envía el token al confirmar.
+
 - La vista de la cooperativa usa `/gestion/productos` en lugar de enviar su `cooperativaId` a `/productos`. Si la sesión venció, vuelve al ingreso.
 
 ## [1.1.0] - 2026-12-04

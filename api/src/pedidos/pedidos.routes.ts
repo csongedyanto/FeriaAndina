@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import type { Pool } from 'pg';
+import { compradorDeSesion, exigirRol, exigirSesion } from '../sesiones/sesiones.routes.js';
+import type { BaseSesiones } from '../sesiones/sesiones.servicio.js';
 import { crearPedido, ErrorPedido } from './pedidos.servicio.js';
 import type { ItemPedido } from './pedidos.stock.js';
 
@@ -16,10 +18,10 @@ function esItemPedido(valor: unknown): valor is ItemPedido {
     && 'cantidad' in valor && esEnteroPositivo(valor.cantidad);
 }
 
-export function crearRouterPedidos(db: Pick<Pool, 'connect'>) {
+export function crearRouterPedidos(db: Pick<Pool, 'connect'>, dbSesiones: BaseSesiones) {
   const router = Router();
 
-  router.post('/pedidos', async (req, res, next) => {
+  router.post('/pedidos', exigirSesion(dbSesiones), exigirRol('comprador'), async (req, res, next) => {
     const { cooperativaId, items } = req.body ?? {};
 
     if (
@@ -33,7 +35,7 @@ export function crearRouterPedidos(db: Pick<Pool, 'connect'>) {
     }
 
     try {
-      const id = await crearPedido(db, cooperativaId, items);
+      const id = await crearPedido(db, { cooperativaId, compradorId: compradorDeSesion(res) }, items);
       res.status(201).json({ id });
     } catch (error) {
       if (error instanceof ErrorPedido) {

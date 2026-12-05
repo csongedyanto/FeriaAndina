@@ -42,7 +42,7 @@ export function App({ cooperativaIdCatalogo }: { cooperativaIdCatalogo: number }
       ) : (
         <>
           <h1>Catálogo de productos</h1>
-          <Catalogo cooperativaId={cooperativaIdCatalogo} />
+          <Catalogo cooperativaId={cooperativaIdCatalogo} token={token} />
         </>
       )}
     </>

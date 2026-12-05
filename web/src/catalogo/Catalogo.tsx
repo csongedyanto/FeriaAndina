@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Producto } from '../types';
 import { useAppDispatch, useAppSelector } from '../hooks';
+import { CLAVE_TOKEN, sesionVencida } from '../sesion/sesionSlice';
 import { cargarProductos } from './catalogoSlice';
 import { TarjetaProducto } from './TarjetaProducto';
 import estilos from './Catalogo.module.css';
 
 const moneda = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
 
-export function Catalogo({ cooperativaId }: { cooperativaId: number }) {
-  return <CatalogoCooperativa key={cooperativaId} cooperativaId={cooperativaId} />;
+type Propiedades = { cooperativaId: number; token: string };
+
+export function Catalogo({ cooperativaId, token }: Propiedades) {
+  return <CatalogoCooperativa key={cooperativaId} cooperativaId={cooperativaId} token={token} />;
 }
 
-function CatalogoCooperativa({ cooperativaId }: { cooperativaId: number }) {
+function CatalogoCooperativa({ cooperativaId, token }: Propiedades) {
   const dispatch = useAppDispatch();
   const { productos, estado } = useAppSelector((state) => state.catalogo);
   const [carrito, setCarrito] = useState<Record<number, { producto: Producto; cantidad: number }>>({});
@@ -46,12 +49,18 @@ function CatalogoCooperativa({ cooperativaId }: { cooperativaId: number }) {
     try {
       const respuesta = await fetch('/api/pedidos', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           cooperativaId,
           items: seleccion.map(({ producto, cantidad }) => ({ productoId: producto.id, cantidad })),
         }),
       });
+
+      if (respuesta.status === 401) {
+        sessionStorage.removeItem(CLAVE_TOKEN);
+        dispatch(sesionVencida());
+        return;
+      }
 
       const datos: unknown = await respuesta.json();
       if (!respuesta.ok) {
