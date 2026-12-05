@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { Provider } from 'react-redux';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { mesActualEnArgentina } from './sesion/VentasCooperativa';
 import { CLAVE_TOKEN } from './sesion/sesionSlice';
 import { crearStore } from './store';
 import type { Producto, Usuario } from './types';
@@ -17,14 +18,14 @@ const cooperativa: Usuario = { id: 1, email: 'coop@example.com', rol: 'cooperati
 const comprador: Usuario = { id: 2, email: 'compra@example.com', rol: 'comprador', cooperativaId: null };
 const miel: Producto = { id: 5, nombre: 'Miel de los Valles', precio: 3500, stock: 2, categoria: 'Alimentos' };
 
-type Respuestas = Partial<Record<string, () => Response | Promise<Response>>>;
+type Respuestas = Partial<Record<string, (url: string) => Response | Promise<Response>>>;
 
 function simularApi(respuestas: Respuestas) {
   const api = vi.fn(async (url: string, opciones?: RequestInit) => {
     const clave = `${opciones?.method ?? 'GET'} ${url.split('?')[0]}`;
     const responder = respuestas[clave];
     if (!responder) throw new Error(`Solicitud inesperada: ${clave}`);
-    return responder();
+    return responder(url);
   });
   vi.stubGlobal('fetch', api);
   return api;
@@ -575,5 +576,53 @@ describe('Pedidos de la cooperativa', () => {
     await vi.waitFor(() => expect(
       api.mock.calls.filter(([url]) => url.startsWith('/api/gestion/pedidos?')),
     ).toHaveLength(2));
+  });
+});
+
+describe('Ventas de la cooperativa', () => {
+  function iniciar(respuestas: Respuestas) {
+    sessionStorage.setItem(CLAVE_TOKEN, TOKEN);
+    const api = simularApi({
+      'GET /api/sesiones/actual': () => Response.json({ usuario: cooperativa }),
+      'GET /api/gestion/productos': () => Response.json([miel]),
+      ...respuestas,
+    });
+    renderizarApp();
+    return api;
+  }
+
+  it('muestra el mes actual de Argentina y cambia de mes', async () => {
+    const api = iniciar({
+      'GET /api/gestion/ventas': (url) => {
+        const mes = new URL(url, 'http://x').searchParams.get('mes') ?? '';
+        return Response.json(mes === '2026-11'
+          ? {
+            mes,
+            ventas: [{ productoId: 2, nombre: 'Miel de los Valles', unidades: 3, importe: 10501.5 }],
+            total: 10501.5,
+            mensaje: null,
+          }
+          : { mes, ventas: [], total: 0, mensaje: 'No hubo ventas en este mes.' });
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Ventas' }));
+
+    expect(await screen.findByText('No hubo ventas en este mes.')).toBeTruthy();
+    const mes = screen.getByLabelText<HTMLInputElement>('Mes de entrega');
+    expect(mes.value).toBe(mesActualEnArgentina());
+    expect(api).toHaveBeenCalledWith(`/api/gestion/ventas?mes=${mes.value}`, expect.objectContaining({
+      headers: { Authorization: `Bearer ${TOKEN}` },
+    }));
+
+    fireEvent.change(mes, { target: { value: '2026-11' } });
+
+    const fila = within(await screen.findByRole('row', { name: /Miel de los Valles/ }));
+    expect(fila.getByText('3')).toBeTruthy();
+    expect(screen.getByRole('row', { name: /Total/ }).textContent).toContain('10.501,50');
+  });
+
+  it('calcula el mes en hora de Argentina', () => {
+    expect(mesActualEnArgentina(new Date('2026-12-01T02:59:59Z'))).toBe('2026-11');
+    expect(mesActualEnArgentina(new Date('2026-12-01T03:00:00Z'))).toBe('2026-12');
   });
 });

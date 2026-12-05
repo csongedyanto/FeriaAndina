@@ -96,3 +96,35 @@ export async function avanzarEstadoPedido(
   );
   return rows[0];
 }
+
+export type VentaProducto = { productoId: number; nombre: string; unidades: number; importe: number };
+
+export type VentasMes = { mes: string; ventas: VentaProducto[]; total: number; mensaje: string | null };
+
+export const ZONA_HORARIA = 'America/Argentina/Buenos_Aires';
+
+export function esMes(valor: unknown): valor is string {
+  return typeof valor === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(valor);
+}
+
+/** Agrupa los pedidos entregados por producto en el mes de entrega, en hora de Argentina. */
+export async function ventasDelMes(db: BaseConsultas, cooperativaId: number, mes: string): Promise<VentasMes> {
+  const { rows } = await db.query<VentaProducto>(
+    `SELECT item.producto_id AS "productoId",
+            producto.nombre,
+            sum(item.cantidad)::integer AS unidades,
+            sum(item.cantidad * item.precio_unitario)::double precision AS importe
+       FROM pedidos AS pedido
+       JOIN items_pedido AS item ON item.pedido_id = pedido.id
+       JOIN productos AS producto ON producto.id = item.producto_id
+      WHERE pedido.cooperativa_id = $1
+        AND pedido.estado = 'entregado'
+        AND pedido.entregado_en >= (($2 || '-01')::timestamp AT TIME ZONE $3)
+        AND pedido.entregado_en < ((($2 || '-01')::timestamp + interval '1 month') AT TIME ZONE $3)
+      GROUP BY item.producto_id, producto.nombre
+      ORDER BY producto.nombre, item.producto_id`,
+    [cooperativaId, mes, ZONA_HORARIA],
+  );
+  const total = Math.round(rows.reduce((suma, venta) => suma + venta.importe * 100, 0)) / 100;
+  return { mes, ventas: rows, total, mensaje: rows.length === 0 ? 'No hubo ventas en este mes.' : null };
+}

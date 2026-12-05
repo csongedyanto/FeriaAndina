@@ -17,7 +17,9 @@ import { leerCambiosProducto, leerProductoNuevo, leerUnidades } from './producto
 import {
   avanzarEstadoPedido,
   esEstadoDestino,
+  esMes,
   listarPedidosDeCooperativa,
+  ventasDelMes,
   type BaseConsultas,
 } from './pedidos.gestion.js';
 import { cooperativaDeSesion, exigirRol, exigirSesion } from '../sesiones/sesiones.routes.js';
@@ -166,6 +168,14 @@ export function crearRouterGestion(
         return;
       }
       res.json(resultado);
+    });
+
+    router.get('/ventas', async (req, res) => {
+      if (!esMes(req.query.mes)) {
+        res.status(400).json({ error: 'El mes debe tener el formato AAAA-MM' });
+        return;
+      }
+      res.json(await ventasDelMes(dbPedidos, cooperativaDeSesion(res), req.query.mes));
     });
   }
 

@@ -15,6 +15,7 @@ API de Express y PostgreSQL para consultar productos, crear pedidos e iniciar se
 - `DELETE /gestion/productos/{id}` da de baja un producto de esa cooperativa (204). La baja es lógica: deja de aparecer en el catálogo, la gestión y los pedidos nuevos, y los pedidos anteriores conservan sus ítems. Un producto ajeno, inexistente o ya dado de baja responde 404.
 - `GET /gestion/pedidos?pagina=` lista los pedidos de esa cooperativa, del más nuevo al más antiguo, con comprador, estado, total e ítems con el precio de la compra. Responde 403 al comprador.
 - `PATCH /gestion/pedidos/{id}` con `{"estado": "preparado"}` o `{"estado": "entregado"}` avanza un pedido de esa cooperativa. Solo permite recibido → preparado → entregado y guarda la fecha de entrega; saltar, retroceder o repetir responde 409 sin cambios, y un pedido ajeno, 404.
+- `GET /gestion/ventas?mes=AAAA-MM` suma por producto los pedidos entregados de esa cooperativa en ese mes, según la fecha de entrega en hora de Argentina y con el precio de la compra. Sin ventas devuelve `ventas: []` y un `mensaje`.
 - `npm run crear-usuario` crea cuentas de cooperativa o de comprador desde la consola.
 
 Para instalar, preparar PostgreSQL, iniciar el servidor y ejecutar las pruebas, seguí el [README principal](../README.md).
