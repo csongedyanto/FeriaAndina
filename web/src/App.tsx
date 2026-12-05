@@ -37,7 +37,7 @@ export function App({ cooperativaIdCatalogo }: { cooperativaIdCatalogo: number }
       {usuario.rol === 'cooperativa' ? (
         <>
           <h1>Gestión de tu cooperativa</h1>
-          <Gestion cooperativaId={usuario.cooperativaId} />
+          <Gestion token={token} />
         </>
       ) : (
         <>

@@ -89,7 +89,9 @@ const estadoInicial: EstadoSesion = { estado: 'verificando' };
 const sesionSlice = createSlice({
   name: 'sesion',
   initialState: estadoInicial,
-  reducers: {},
+  reducers: {
+    sesionVencida: (): EstadoSesion => ({ estado: 'anonimo', error: 'Tu sesión venció. Ingresá de nuevo.' }),
+  },
   extraReducers: (builder) => {
     builder
       .addCase(restaurarSesion.fulfilled, (_state, action) => (
@@ -111,4 +113,5 @@ const sesionSlice = createSlice({
   },
 });
 
+export const { sesionVencida } = sesionSlice.actions;
 export default sesionSlice.reducer;

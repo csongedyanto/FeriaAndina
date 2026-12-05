@@ -1,9 +1,10 @@
 import { configureStore } from '@reduxjs/toolkit';
 import catalogo from './catalogo/catalogoSlice';
+import gestion from './sesion/gestionSlice';
 import sesion from './sesion/sesionSlice';
 
 export function crearStore() {
-  return configureStore({ reducer: { catalogo, sesion } });
+  return configureStore({ reducer: { catalogo, gestion, sesion } });
 }
 
 export type AppStore = ReturnType<typeof crearStore>;

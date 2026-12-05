@@ -1,24 +1,24 @@
 import { useEffect, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../hooks';
-import { cargarProductos } from '../catalogo/catalogoSlice';
 import { TarjetaProducto } from '../catalogo/TarjetaProducto';
 import estilos from '../catalogo/Catalogo.module.css';
+import { cargarMisProductos } from './gestionSlice';
 
-export function Gestion({ cooperativaId }: { cooperativaId: number }) {
+export function Gestion({ token }: { token: string }) {
   const dispatch = useAppDispatch();
-  const { productos, estado } = useAppSelector((state) => state.catalogo);
+  const { productos, estado } = useAppSelector((state) => state.gestion);
   const [pagina, setPagina] = useState(1);
 
   useEffect(() => {
-    const solicitud = dispatch(cargarProductos({ cooperativaId, pagina }));
+    const solicitud = dispatch(cargarMisProductos({ token, pagina }));
     return () => solicitud.abort();
-  }, [dispatch, cooperativaId, pagina]);
+  }, [dispatch, token, pagina]);
 
   return (
     <section aria-label="Productos de tu cooperativa">
       <p>Vista de solo lectura de los productos de tu cooperativa.</p>
       {(estado === 'inicial' || estado === 'cargando') && <p role="status">Cargando productos…</p>}
-      {estado === 'error' && <p role="alert">No pudimos cargar el catálogo.</p>}
+      {estado === 'error' && <p role="alert">No pudimos cargar los productos de tu cooperativa.</p>}
       {estado === 'listo' && (
         <>
           <div className={estilos.paginacion}>

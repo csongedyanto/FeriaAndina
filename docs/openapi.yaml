@@ -88,6 +88,62 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '500': { $ref: '#/components/responses/ErrorInterno' }
 
+  /gestion/productos:
+    get:
+      summary: Lista los productos de la cooperativa de la sesión
+      description: >-
+        La cooperativa sale del usuario de la sesión. Si la query trae cooperativaId, se ignora.
+        Devuelve hasta 20 productos por página, ordenados por nombre e ID.
+      security:
+        - sesion: []
+      parameters:
+        - name: pagina
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        '200':
+          description: Productos de la cooperativa. Puede estar vacía.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 20
+                items: { $ref: '#/components/schemas/Producto' }
+        '400':
+          description: Página inválida.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
+  /gestion/productos/{id}:
+    get:
+      summary: Devuelve un producto de la cooperativa de la sesión
+      description: >-
+        Busca el producto por ID y por la cooperativa de la sesión en la misma consulta.
+        Un producto de otra cooperativa responde igual que uno inexistente.
+      security:
+        - sesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdProducto'
+      responses:
+        '200':
+          description: Producto de la cooperativa.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Producto' }
+        '400':
+          description: ID inválido.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
   /sesiones:
     post:
       summary: Inicia sesión con email y clave
@@ -159,6 +215,12 @@ components:
       type: http
       scheme: bearer
       description: 'Token que devuelve POST /sesiones. Se envía en el header Authorization: Bearer <token>.'
+  parameters:
+    IdProducto:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/EnteroPositivo' }
   schemas:
     EnteroPositivo:
       type: integer
@@ -230,3 +292,17 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+    SinPermiso:
+      description: La sesión es válida, pero el rol no puede usar esta ruta.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: Solo las cooperativas pueden usar esta ruta
+    NoEncontrado:
+      description: El producto no existe o pertenece a otra cooperativa. El cuerpo es el mismo en los dos casos.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: Producto no encontrado

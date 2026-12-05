@@ -77,10 +77,10 @@ describe('Ingreso', () => {
     expect(api).toHaveBeenCalledWith('/api/productos?cooperativaId=3', expect.anything());
   });
 
-  it('la cooperativa ve en solo lectura los productos de la cooperativa de su sesión', async () => {
+  it('la cooperativa ve en solo lectura los productos que la API toma de su sesión', async () => {
     const api = simularApi({
       'POST /api/sesiones': sesionCreada(cooperativa),
-      'GET /api/productos': () => Response.json([miel]),
+      'GET /api/gestion/productos': () => Response.json([miel]),
     });
     renderizarApp();
 
@@ -89,7 +89,42 @@ describe('Ingreso', () => {
     expect(await screen.findByRole('heading', { name: 'Gestión de tu cooperativa' })).toBeTruthy();
     expect(await screen.findByRole('heading', { name: miel.nombre })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Agregar al pedido' })).toBeNull();
-    expect(api).toHaveBeenCalledWith('/api/productos?cooperativaId=7', expect.anything());
+    expect(api).toHaveBeenCalledWith('/api/gestion/productos', expect.objectContaining({
+      headers: { Authorization: `Bearer ${TOKEN}` },
+    }));
+    expect(api.mock.calls.some(([url]) => url.includes('cooperativaId'))).toBe(false);
+  });
+
+  it('la vista de gestión conserva la paginación', async () => {
+    sessionStorage.setItem(CLAVE_TOKEN, TOKEN);
+    const veinte = Array.from({ length: 20 }, (_, indice) => ({ ...miel, id: indice + 1, nombre: `Producto ${indice + 1}` }));
+    const api = simularApi({
+      'GET /api/sesiones/actual': () => Response.json({ usuario: cooperativa }),
+      'GET /api/gestion/productos': () => Response.json(api.mock.calls.at(-1)?.[0].includes('pagina=2') ? [miel] : veinte),
+    });
+    renderizarApp();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Siguiente' }));
+
+    expect(await screen.findByText('Página 2')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: miel.nombre })).toBeTruthy();
+    expect(api).toHaveBeenCalledWith('/api/gestion/productos?pagina=2', expect.objectContaining({
+      headers: { Authorization: `Bearer ${TOKEN}` },
+    }));
+    expect((screen.getByRole('button', { name: 'Siguiente' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('si la gestión responde 401, borra la sesión y vuelve al ingreso', async () => {
+    sessionStorage.setItem(CLAVE_TOKEN, TOKEN);
+    simularApi({
+      'GET /api/sesiones/actual': () => Response.json({ usuario: cooperativa }),
+      'GET /api/gestion/productos': () => Response.json({ error: 'Sesión ausente, inválida o vencida' }, { status: 401 }),
+    });
+    renderizarApp();
+
+    expect(await screen.findByRole('heading', { name: 'Ingresar' })).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('Tu sesión venció. Ingresá de nuevo.');
+    expect(sessionStorage.getItem(CLAVE_TOKEN)).toBeNull();
   });
 
   it('con credenciales incorrectas muestra un error y no guarda token', async () => {
@@ -109,7 +144,7 @@ describe('Ingreso', () => {
     sessionStorage.setItem(CLAVE_TOKEN, TOKEN);
     const api = simularApi({
       'GET /api/sesiones/actual': () => Response.json({ usuario: cooperativa }),
-      'GET /api/productos': () => Response.json([]),
+      'GET /api/gestion/productos': () => Response.json([]),
     });
 
     renderizarApp();

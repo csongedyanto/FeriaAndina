@@ -45,3 +45,47 @@ for (const [nombre, armar] of solicitudesDeSesion) {
     );
   });
 }
+
+const rutasDeGestion = ['/gestion/productos', '/gestion/productos/1'];
+
+for (const ruta of rutasDeGestion) {
+  test(`GET ${ruta} responde 500 genérico si falla la consulta de la sesión`, async (t) => {
+    const registro = t.mock.method(console, 'error', () => {});
+    const fallar = async () => {
+      throw new Error('Detalle interno ficticio');
+    };
+    const app = crearApp({ query: fallar }, undefined, { query: fallar });
+
+    const respuesta = await request(app).get(ruta)
+      .set('Authorization', `Bearer ${'a'.repeat(43)}`)
+      .expect(500, { error: 'Error interno del servidor' });
+
+    assert.ok(!JSON.stringify(respuesta.body).includes('Detalle interno'));
+    assert.equal(registro.mock.callCount(), 1);
+  });
+
+  test(`GET ${ruta} responde 500 genérico si falla la consulta de productos`, async (t) => {
+    const registro = t.mock.method(console, 'error', () => {});
+    const fila = { id: 1, email: 'coop@example.com', rol: 'cooperativa', cooperativa_id: 3 };
+    const app = crearApp(
+      {
+        async query() {
+          throw new Error('Detalle interno ficticio');
+        },
+      },
+      undefined,
+      {
+        async query<Fila extends object>() {
+          return { rows: [fila] as unknown as Fila[] };
+        },
+      },
+    );
+
+    const respuesta = await request(app).get(ruta)
+      .set('Authorization', `Bearer ${'a'.repeat(43)}`)
+      .expect(500, { error: 'Error interno del servidor' });
+
+    assert.ok(!JSON.stringify(respuesta.body).includes('Detalle interno'));
+    assert.equal(registro.mock.callCount(), 1);
+  });
+}
