@@ -1,3 +1,4 @@
+import type { BaseConsultas } from './gestion/pedidos.gestion.js';
 import express, { type ErrorRequestHandler } from 'express';
 import type { Pool } from 'pg';
 import { crearRouterGestion } from './gestion/gestion.routes.js';
@@ -14,7 +15,7 @@ const manejarError: ErrorRequestHandler = (_error, _req, res, _next) => {
 
 export function crearApp(
   db: BaseProductos,
-  dbPedidos?: Pick<Pool, 'connect'>,
+  dbPedidos?: Pick<Pool, 'connect'> & BaseConsultas,
   dbSesiones?: BaseSesiones,
 ) {
   const app = express();
@@ -25,7 +26,7 @@ export function crearApp(
   if (dbSesiones) {
     if (dbPedidos) app.use(crearRouterPedidos(dbPedidos, dbSesiones));
     app.use(crearRouterSesiones(dbSesiones));
-    app.use('/gestion', crearRouterGestion(db, dbSesiones));
+    app.use('/gestion', crearRouterGestion(db, dbSesiones, dbPedidos));
   }
 
   app.use(manejarError);

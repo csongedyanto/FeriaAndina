@@ -481,3 +481,54 @@ describe('Baja de productos', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('El producto ya no está disponible.');
   });
 });
+
+describe('Pedidos de la cooperativa', () => {
+  const pedido = {
+    id: 9,
+    estado: 'recibido',
+    comprador: 'uno@example.com',
+    total: 9100.5,
+    items: [
+      { productoId: 1, nombre: 'Dulce de cayote', cantidad: 2, precioUnitario: 2800 },
+      { productoId: 2, nombre: 'Miel de los Valles', cantidad: 1, precioUnitario: 3500.5 },
+    ],
+  };
+
+  function iniciar(respuestas: Respuestas) {
+    sessionStorage.setItem(CLAVE_TOKEN, TOKEN);
+    const api = simularApi({
+      'GET /api/sesiones/actual': () => Response.json({ usuario: cooperativa }),
+      'GET /api/gestion/productos': () => Response.json([miel]),
+      ...respuestas,
+    });
+    renderizarApp();
+    return api;
+  }
+
+  it('lista los pedidos con ítems, cantidades y estado usando el token', async () => {
+    const api = iniciar({ 'GET /api/gestion/pedidos': () => Response.json([pedido]) });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Pedidos' }));
+
+    const tarjeta = within(await screen.findByRole('article', { name: 'Pedido #9' }));
+    expect(tarjeta.getByText('Estado: Recibido')).toBeTruthy();
+    expect(tarjeta.getByText('Comprador: uno@example.com')).toBeTruthy();
+    expect(tarjeta.getByText(/Dulce de cayote × 2/)).toBeTruthy();
+    expect(tarjeta.getByText(/Miel de los Valles × 1/)).toBeTruthy();
+    expect(api).toHaveBeenCalledWith('/api/gestion/pedidos?pagina=1', expect.objectContaining({
+      headers: { Authorization: `Bearer ${TOKEN}` },
+    }));
+  });
+
+  it('avisa cuando no hay pedidos y vuelve al ingreso con 401', async () => {
+    iniciar({ 'GET /api/gestion/pedidos': () => Response.json([]) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Pedidos' }));
+    expect(await screen.findByText('Todavía no recibiste pedidos.')).toBeTruthy();
+    cleanup();
+
+    iniciar({ 'GET /api/gestion/pedidos': () => Response.json({ error: 'x' }, { status: 401 }) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Pedidos' }));
+    expect(await screen.findByText('Tu sesión venció. Ingresá de nuevo.')).toBeTruthy();
+    expect(sessionStorage.getItem(CLAVE_TOKEN)).toBeNull();
+  });
+});
