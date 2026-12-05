@@ -36,8 +36,8 @@ Registro de las decisiones importantes del MVP. La evidencia técnica de las pru
 | Campo | Registro |
 |---|---|
 | Fecha | 2026-12-04 |
-| Quién | Antonella (detectó el defecto en la revisión) · Devin (propuesta y corrección) |
-| Herramienta | Devin |
+| Quién | Codex (detectó el defecto) · Devin (propuso y aplicó la corrección) · Antonella (revisó el resultado e integró el PR) |
+| Herramienta | Codex y Devin |
 | Prompt resumido | Corregir `esPrecio`: la tolerancia al multiplicar por 100 acepta `0.000000001` y rechaza `9999999999.03`. Agregar pruebas de integración y conservar el rango y el contrato numérico. |
 | Propuesta | Dejar de multiplicar por 100 y revisar que el decimal más corto que representa el número (`String(valor)`) tenga como mucho 2 decimales. |
 | Decisión | Aceptada en la misma rama y el mismo PR (commit `5257fb1`). |
