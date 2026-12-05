@@ -21,7 +21,7 @@ npm.cmd --prefix web ci
 ## Base de desarrollo
 
 1. Creá una base vacía llamada `feriaAndina`. Si ya existe en tu máquina, para un ensayo limpio podés crear `feria_andina_m5` y usar ese nombre en `DATABASE_URL`.
-2. Abrí Query Tool en la base nueva y ejecutá, en este orden, `api/sql/productos.sql` y `api/sql/pedidos.sql`.
+2. Abrí Query Tool en la base nueva y ejecutá, en este orden, `api/sql/productos.sql`, `api/sql/pedidos.sql` y `api/sql/usuarios.sql`.
 3. Cargá estos datos de demostración:
 
 ```sql
@@ -33,6 +33,24 @@ VALUES
     (3, 'Miel de los Valles', 3500, 2, 'Alimentos'),
     (3, 'Quinoa andina', 2800, 0, 'Alimentos');
 ```
+
+## Crear cuentas
+
+No hay registro público. Las cuentas se crean desde la consola, con la base ya preparada y `DATABASE_URL` configurada como se indica en «Iniciar la aplicación». El comando pide la clave dos veces sin mostrarla. La clave debe tener entre 8 y 128 caracteres.
+
+Cuenta de una cooperativa, vinculada con la cooperativa `3`:
+
+```powershell
+npm.cmd --prefix api run crear-usuario -- --email cooperativa@example.com --rol cooperativa --cooperativa 3
+```
+
+Cuenta de comprador:
+
+```powershell
+npm.cmd --prefix api run crear-usuario -- --email comprador@example.com --rol comprador
+```
+
+Una cooperativa puede tener varias cuentas. No guardes las claves en el repositorio.
 
 ## Iniciar la aplicación
 
@@ -60,7 +78,7 @@ Dejá la API abierta. En otra terminal, desde la raíz del repositorio, iniciá 
 npm.cmd --prefix web run dev -- --host 127.0.0.1
 ```
 
-Dejá las dos terminales abiertas y entrá a la dirección que Vite muestra junto a `Local:`. La pantalla carga el catálogo de la cooperativa `3`.
+Dejá las dos terminales abiertas y entrá a la dirección que Vite muestra junto a `Local:`. La pantalla pide email y clave. El comprador ve el catálogo de la cooperativa `3`; la cooperativa ve en solo lectura los productos de su propia cooperativa. La sesión dura 8 horas y se cierra con «Cerrar sesión» o al cerrar la pestaña.
 
 Si el catálogo muestra un error de conexión, abrí `http://127.0.0.1:3000/productos?cooperativaId=3` para comprobar que la API devuelve los productos.
 
@@ -78,7 +96,7 @@ npm.cmd --prefix web test
 
 ## Estructura
 
-- `api/src/` contiene la API de productos y pedidos.
+- `api/src/` contiene la API de productos, pedidos y sesiones, y el comando `crear-usuario`.
 - `api/sql/` contiene los scripts de la base de desarrollo.
 - `api/test/` contiene las pruebas unitarias y de integración de la API.
 - `web/` contiene el catálogo y las pruebas del frontend.

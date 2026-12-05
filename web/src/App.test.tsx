@@ -1,0 +1,153 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from './App';
+import { CLAVE_TOKEN } from './sesion/sesionSlice';
+import { crearStore } from './store';
+import type { Producto, Usuario } from './types';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
+
+const TOKEN = 'a'.repeat(43);
+const cooperativa: Usuario = { id: 1, email: 'coop@example.com', rol: 'cooperativa', cooperativaId: 7 };
+const comprador: Usuario = { id: 2, email: 'compra@example.com', rol: 'comprador', cooperativaId: null };
+const miel: Producto = { id: 5, nombre: 'Miel de los Valles', precio: 3500, stock: 2, categoria: 'Alimentos' };
+
+type Respuestas = Partial<Record<string, () => Response>>;
+
+function simularApi(respuestas: Respuestas) {
+  const api = vi.fn(async (url: string, opciones?: RequestInit) => {
+    const clave = `${opciones?.method ?? 'GET'} ${url.split('?')[0]}`;
+    const responder = respuestas[clave];
+    if (!responder) throw new Error(`Solicitud inesperada: ${clave}`);
+    return responder();
+  });
+  vi.stubGlobal('fetch', api);
+  return api;
+}
+
+function renderizarApp() {
+  render(
+    <Provider store={crearStore()}>
+      <App cooperativaIdCatalogo={3} />
+    </Provider>,
+  );
+}
+
+async function completarIngreso(email: string, clave: string) {
+  fireEvent.change(await screen.findByLabelText('Email'), { target: { value: email } });
+  fireEvent.change(screen.getByLabelText('Clave'), { target: { value: clave } });
+  fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }));
+}
+
+function sesionCreada(usuario: Usuario) {
+  return () => Response.json({ token: TOKEN, expiraEn: '2026-12-05T08:00:00.000Z', usuario }, { status: 201 });
+}
+
+describe('Ingreso', () => {
+  it('muestra el formulario sin consultar la API si no hay token guardado', async () => {
+    const api = simularApi({});
+
+    renderizarApp();
+
+    expect(await screen.findByRole('heading', { name: 'Ingresar' })).toBeTruthy();
+    expect(api).not.toHaveBeenCalled();
+  });
+
+  it('el comprador ingresa, guarda el token y ve el catálogo actual', async () => {
+    const api = simularApi({
+      'POST /api/sesiones': sesionCreada(comprador),
+      'GET /api/productos': () => Response.json([miel]),
+    });
+    renderizarApp();
+
+    await completarIngreso('compra@example.com', 'clave-de-prueba');
+
+    expect(await screen.findByRole('heading', { name: 'Catálogo de productos' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Agregar al pedido' })).toBeTruthy();
+    expect(sessionStorage.getItem(CLAVE_TOKEN)).toBe(TOKEN);
+    expect(api).toHaveBeenCalledWith('/api/sesiones', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ email: 'compra@example.com', clave: 'clave-de-prueba' }),
+    }));
+    expect(api).toHaveBeenCalledWith('/api/productos?cooperativaId=3', expect.anything());
+  });
+
+  it('la cooperativa ve en solo lectura los productos de la cooperativa de su sesión', async () => {
+    const api = simularApi({
+      'POST /api/sesiones': sesionCreada(cooperativa),
+      'GET /api/productos': () => Response.json([miel]),
+    });
+    renderizarApp();
+
+    await completarIngreso('coop@example.com', 'clave-de-prueba');
+
+    expect(await screen.findByRole('heading', { name: 'Gestión de tu cooperativa' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: miel.nombre })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Agregar al pedido' })).toBeNull();
+    expect(api).toHaveBeenCalledWith('/api/productos?cooperativaId=7', expect.anything());
+  });
+
+  it('con credenciales incorrectas muestra un error y no guarda token', async () => {
+    simularApi({
+      'POST /api/sesiones': () => Response.json({ error: 'Email o clave incorrectos' }, { status: 401 }),
+    });
+    renderizarApp();
+
+    await completarIngreso('compra@example.com', 'otra-clave');
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Email o clave incorrectos.');
+    expect(screen.getByRole('heading', { name: 'Ingresar' })).toBeTruthy();
+    expect(sessionStorage.getItem(CLAVE_TOKEN)).toBeNull();
+  });
+
+  it('restaura la sesión guardada enviando el token', async () => {
+    sessionStorage.setItem(CLAVE_TOKEN, TOKEN);
+    const api = simularApi({
+      'GET /api/sesiones/actual': () => Response.json({ usuario: cooperativa }),
+      'GET /api/productos': () => Response.json([]),
+    });
+
+    renderizarApp();
+
+    expect(await screen.findByRole('heading', { name: 'Gestión de tu cooperativa' })).toBeTruthy();
+    expect(api).toHaveBeenCalledWith('/api/sesiones/actual', expect.objectContaining({
+      headers: { Authorization: `Bearer ${TOKEN}` },
+    }));
+  });
+
+  it('descarta el token si la sesión venció', async () => {
+    sessionStorage.setItem(CLAVE_TOKEN, TOKEN);
+    simularApi({
+      'GET /api/sesiones/actual': () => Response.json({ error: 'Sesión ausente, inválida o vencida' }, { status: 401 }),
+    });
+
+    renderizarApp();
+
+    expect(await screen.findByRole('heading', { name: 'Ingresar' })).toBeTruthy();
+    expect(sessionStorage.getItem(CLAVE_TOKEN)).toBeNull();
+  });
+
+  it('cierra la sesión en la API y vuelve al formulario', async () => {
+    sessionStorage.setItem(CLAVE_TOKEN, TOKEN);
+    const api = simularApi({
+      'GET /api/sesiones/actual': () => Response.json({ usuario: comprador }),
+      'GET /api/productos': () => Response.json([]),
+      'DELETE /api/sesiones/actual': () => new Response(null, { status: 204 }),
+    });
+    renderizarApp();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+
+    expect(await screen.findByRole('heading', { name: 'Ingresar' })).toBeTruthy();
+    expect(sessionStorage.getItem(CLAVE_TOKEN)).toBeNull();
+    expect(api).toHaveBeenCalledWith('/api/sesiones/actual', {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${TOKEN}` },
+    });
+  });
+});

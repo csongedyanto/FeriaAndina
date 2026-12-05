@@ -2,6 +2,13 @@
 
 Frontend de la aplicación desarrollado con React, TypeScript y Redux Toolkit.
 
+## Ingreso
+
+`App` restaura la sesión guardada o muestra el formulario de ingreso. El slice `sesion`
+guarda el usuario y el token, y el token se conserva en `sessionStorage` mientras la
+pestaña esté abierta. El comprador ve el catálogo y la cooperativa ve en solo lectura
+los productos de la cooperativa de su sesión. «Cerrar sesión» borra el token y avisa a la API.
+
 ## Catálogo de productos
 
 `Catalogo` recibe el ID de una cooperativa como prop (`<Catalogo cooperativaId={3} />`).
