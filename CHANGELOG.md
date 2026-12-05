@@ -17,6 +17,7 @@ El formato sigue Keep a Changelog y el proyecto usa Semantic Versioning.
 - `POST /gestion/productos/{id}/stock` y acción «Agregar stock» en cada producto de la cooperativa.
 - `DELETE /gestion/productos/{id}` con baja lógica (`api/sql/productos-baja.sql`) y botón «Dar de baja» con confirmación.
 - `GET /gestion/pedidos` y pestaña «Pedidos» en la vista de la cooperativa.
+- `PATCH /gestion/pedidos/{id}` con las transiciones recibido → preparado → entregado, fecha de entrega y migración `api/sql/pedidos-estados.sql` (los pedidos `pendiente` pasan a `recibido`). Botones «Marcar como preparado» y «Marcar como entregado».
 
 ### Changed
 

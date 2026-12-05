@@ -1,31 +1,56 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../hooks';
 import estilos from '../catalogo/Catalogo.module.css';
 import type { EstadoPedido } from '../types';
-import { cargarPedidos } from './pedidosSlice';
+import { avanzarPedido, cargarPedidos } from './pedidosSlice';
 
 export const moneda = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
 
 export const NOMBRE_ESTADO: Record<EstadoPedido, string> = {
-  pendiente: 'Pendiente',
   recibido: 'Recibido',
   preparado: 'Preparado',
   entregado: 'Entregado',
 };
 
+const SIGUIENTE: Partial<Record<EstadoPedido, 'preparado' | 'entregado'>> = {
+  recibido: 'preparado',
+  preparado: 'entregado',
+};
+
+const fechaArgentina = new Intl.DateTimeFormat('es-AR', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  hourCycle: 'h23',
+  timeZone: 'America/Argentina/Buenos_Aires',
+});
+
 export function PedidosCooperativa({ token }: { token: string }) {
   const dispatch = useAppDispatch();
-  const { pedidos, estado } = useAppSelector((state) => state.pedidos);
+  const { pedidos, estado, cambio } = useAppSelector((state) => state.pedidos);
   const [pagina, setPagina] = useState(1);
+  const [recarga, setRecarga] = useState(0);
+  const cambiando = useRef(false);
+
+  async function avanzar(id: number, destino: 'preparado' | 'entregado') {
+    if (cambiando.current) return;
+    cambiando.current = true;
+    try {
+      const resultado = await dispatch(avanzarPedido({ token, id, estado: destino }));
+      if (avanzarPedido.rejected.match(resultado)) setRecarga((actual) => actual + 1);
+    } finally {
+      cambiando.current = false;
+    }
+  }
 
   useEffect(() => {
     const solicitud = dispatch(cargarPedidos({ token, pagina }));
     return () => solicitud.abort();
-  }, [dispatch, token, pagina]);
+  }, [dispatch, token, pagina, recarga]);
 
   return (
     <section aria-label="Pedidos de tu cooperativa">
       <h2>Pedidos</h2>
+      {cambio.estado === 'error' && <p role="alert">{cambio.error}</p>}
       {(estado === 'inicial' || estado === 'cargando') && <p role="status">Cargando pedidos…</p>}
       {estado === 'error' && <p role="alert">No pudimos cargar los pedidos.</p>}
       {estado === 'listo' && (
@@ -51,6 +76,18 @@ export function PedidosCooperativa({ token }: { token: string }) {
                     ))}
                   </ul>
                   <p>Total: {moneda.format(pedido.total)}</p>
+                  {pedido.entregadoEn && <p>Entregado el {fechaArgentina.format(new Date(pedido.entregadoEn))}</p>}
+                  {SIGUIENTE[pedido.estado] && (
+                    <button
+                      type="button"
+                      disabled={cambio.estado === 'enviando'}
+                      onClick={() => void avanzar(pedido.id, SIGUIENTE[pedido.estado] ?? 'preparado')}
+                    >
+                      {cambio.estado === 'enviando' && cambio.pedidoId === pedido.id
+                        ? 'Guardando…'
+                        : `Marcar como ${SIGUIENTE[pedido.estado]}`}
+                    </button>
+                  )}
                 </article>
               </li>
             ))}

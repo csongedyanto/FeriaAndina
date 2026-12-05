@@ -327,6 +327,60 @@ paths:
         '403': { $ref: '#/components/responses/SinPermiso' }
         '500': { $ref: '#/components/responses/ErrorInterno' }
 
+  /gestion/pedidos/{id}:
+    patch:
+      summary: Avanza el estado de un pedido de la cooperativa de la sesión
+      description: >-
+        Solo se permiten recibido → preparado y preparado → entregado. Al pasar a entregado se guarda la fecha
+        de entrega. Saltar un estado, retroceder o repetir el estado actual responde 409 sin cambios. Un pedido
+        de otra cooperativa responde igual que uno inexistente.
+      security:
+        - sesion: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/EnteroPositivo' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado: { type: string, enum: [preparado, entregado] }
+            example:
+              estado: preparado
+      responses:
+        '200':
+          description: Pedido con el estado nuevo.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PedidoCooperativa' }
+        '400':
+          description: ID o estado inválido.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404':
+          description: El pedido no existe o pertenece a otra cooperativa. El cuerpo es el mismo en los dos casos.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: Pedido no encontrado
+        '409':
+          description: La transición no está permitida desde el estado actual. No cambia nada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: El pedido está recibido y no puede pasar a entregado
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
   /sesiones:
     post:
       summary: Inicia sesión con email y clave
@@ -477,13 +531,16 @@ components:
         categoria: { type: string, minLength: 1, pattern: '\S' }
     PedidoCooperativa:
       type: object
-      required: [id, estado, comprador, total, items]
+      required: [id, estado, comprador, entregadoEn, total, items]
       properties:
         id: { $ref: '#/components/schemas/EnteroPositivo' }
         estado:
           type: string
-          description: Los pedidos anteriores a HU-06 pueden seguir en pendiente hasta la migración de HU-08.
-          enum: [pendiente, recibido, preparado]
+          enum: [recibido, preparado, entregado]
+        entregadoEn:
+          type: [string, 'null']
+          format: date-time
+          description: Fecha y hora de entrega. Es null hasta que el pedido pasa a entregado.
         comprador:
           type: [string, 'null']
           format: email

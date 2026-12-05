@@ -487,6 +487,7 @@ describe('Pedidos de la cooperativa', () => {
     id: 9,
     estado: 'recibido',
     comprador: 'uno@example.com',
+    entregadoEn: null,
     total: 9100.5,
     items: [
       { productoId: 1, nombre: 'Dulce de cayote', cantidad: 2, precioUnitario: 2800 },
@@ -530,5 +531,49 @@ describe('Pedidos de la cooperativa', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Pedidos' }));
     expect(await screen.findByText('Tu sesión venció. Ingresá de nuevo.')).toBeTruthy();
     expect(sessionStorage.getItem(CLAVE_TOKEN)).toBeNull();
+  });
+
+  it('avanza recibido → preparado → entregado, una sola vez por doble clic', async () => {
+    const estados = [
+      { ...pedido, estado: 'preparado' },
+      { ...pedido, estado: 'entregado', entregadoEn: '2026-12-05T02:30:00.000Z' },
+    ];
+    const api = iniciar({
+      'GET /api/gestion/pedidos': () => Response.json([pedido]),
+      'PATCH /api/gestion/pedidos/9': () => Response.json(estados.shift()),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Pedidos' }));
+
+    const preparar = await screen.findByRole('button', { name: 'Marcar como preparado' });
+    fireEvent.click(preparar);
+    fireEvent.click(preparar);
+    expect(await screen.findByText('Estado: Preparado')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar como entregado' }));
+
+    expect(await screen.findByText('Estado: Entregado')).toBeTruthy();
+    expect(screen.getByText(/Entregado el 4\/12\/26,? 23:30/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Marcar como/ })).toBeNull();
+    const cambios = api.mock.calls.filter(([, opciones]) => opciones?.method === 'PATCH');
+    expect(cambios.map(([, opciones]) => opciones?.body)).toEqual([
+      JSON.stringify({ estado: 'preparado' }),
+      JSON.stringify({ estado: 'entregado' }),
+    ]);
+  });
+
+  it('con 409 muestra el error y recarga los pedidos', async () => {
+    const api = iniciar({
+      'GET /api/gestion/pedidos': () => Response.json([pedido]),
+      'PATCH /api/gestion/pedidos/9': () => Response.json(
+        { error: 'El pedido está preparado y no puede pasar a preparado' },
+        { status: 409 },
+      ),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Pedidos' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Marcar como preparado' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('El pedido está preparado y no puede pasar a preparado');
+    await vi.waitFor(() => expect(
+      api.mock.calls.filter(([url]) => url.startsWith('/api/gestion/pedidos?')),
+    ).toHaveLength(2));
   });
 });

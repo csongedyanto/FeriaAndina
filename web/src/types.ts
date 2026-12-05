@@ -10,7 +10,7 @@ export type Usuario =
   | { id: number; email: string; rol: 'cooperativa'; cooperativaId: number }
   | { id: number; email: string; rol: 'comprador'; cooperativaId: null };
 
-export type EstadoPedido = 'pendiente' | 'recibido' | 'preparado' | 'entregado';
+export type EstadoPedido = 'recibido' | 'preparado' | 'entregado';
 
 export type ItemPedidoCooperativa = {
   productoId: number;
@@ -23,6 +23,7 @@ export type PedidoCooperativa = {
   id: number;
   estado: EstadoPedido;
   comprador: string | null;
+  entregadoEn: string | null;
   total: number;
   items: ItemPedidoCooperativa[];
 };

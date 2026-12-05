@@ -59,6 +59,7 @@ describe('migraciones del Módulo 6', () => {
     assert.ok((await columnas(db, 'productos')).includes('dado_de_baja_en'));
     assert.ok((await columnas(db, 'pedidos')).includes('comprador_id'));
     assert.ok((await columnas(db, 'items_pedido')).includes('precio_unitario'));
+    assert.ok((await columnas(db, 'pedidos')).includes('entregado_en'));
     await db.query(`
       INSERT INTO cooperativas (id, nombre) VALUES (3, 'Cooperativa tres');
       INSERT INTO productos (cooperativa_id, nombre, precio, stock, categoria)
@@ -76,7 +77,8 @@ describe('migraciones del Módulo 6', () => {
       INSERT INTO productos (cooperativa_id, nombre, precio, stock, categoria)
       VALUES (3, 'Miel', 3500, 2, 'Alimentos'), (3, 'Cayote', 2800, 4, 'Alimentos');
       INSERT INTO pedidos (cooperativa_id) VALUES (3);
-      INSERT INTO items_pedido (pedido_id, producto_id, cantidad) VALUES (1, 1, 2), (1, 2, 1);
+      INSERT INTO pedidos (cooperativa_id, estado) VALUES (3, 'preparado');
+      INSERT INTO items_pedido (pedido_id, producto_id, cantidad) VALUES (1, 1, 2), (1, 2, 1), (2, 2, 1);
     `);
 
     await aplicarSql(db, MIGRACIONES);
@@ -92,11 +94,17 @@ describe('migraciones del Módulo 6', () => {
     assert.deepEqual(items.rows, [
       { pedido_id: 1, producto_id: 1, cantidad: 2 },
       { pedido_id: 1, producto_id: 2, cantidad: 1 },
+      { pedido_id: 2, producto_id: 2, cantidad: 1 },
     ]);
-    const pedidos = await db.query('SELECT comprador_id, estado FROM pedidos');
-    assert.deepEqual(pedidos.rows, [{ comprador_id: null, estado: 'pendiente' }]);
+    const pedidos = await db.query('SELECT comprador_id, estado, entregado_en FROM pedidos ORDER BY id');
+    assert.deepEqual(pedidos.rows, [
+      { comprador_id: null, estado: 'recibido', entregado_en: null },
+      { comprador_id: null, estado: 'preparado', entregado_en: null },
+    ]);
     const precios = await db.query('SELECT precio_unitario::text AS precio FROM items_pedido ORDER BY id');
-    assert.deepEqual(precios.rows, [{ precio: '3500.00' }, { precio: '2800.00' }]);
+    assert.deepEqual(precios.rows, [{ precio: '3500.00' }, { precio: '2800.00' }, { precio: '2800.00' }]);
+    await assert.rejects(db.query(`UPDATE pedidos SET estado = 'pendiente' WHERE id = 1`));
+    await assert.rejects(db.query(`UPDATE pedidos SET estado = 'entregado' WHERE id = 2`));
     await request(crearApp(db)).get('/productos?cooperativaId=3').expect(200).expect((respuesta) => {
       assert.deepEqual(respuesta.body.map((producto: { nombre: string }) => producto.nombre), ['Cayote', 'Miel']);
     });
