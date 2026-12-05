@@ -21,4 +21,4 @@ Redactá únicamente la descripción. No modifiques archivos ni publiques el PR.
 
 - Módulo 5: se usó como `/describir-pr` en Copilot para redactar el [PR #3](https://github.com/csongedyanto/FeriaAndina/pull/3). Antes de publicarlo, se corrigió una observación desactualizada sobre OpenAPI (`docs/bitacora-m5.md`, sección Automatizaciones).
 - `docs/plan.md` la fija como formato de los PR del Módulo 6.
-- Falta verificar: no quedó registrado si se usó para redactar los PR #16 a #25. Usala en el próximo PR (`modulo6` hacia `main`) y anotá aquí el enlace.
+- Módulo 6: Codex usó esta skill para redactar el [PR #27 de `modulo6` hacia `main`](https://github.com/csongedyanto/FeriaAndina/pull/27). La descripción registra qué cambió, por qué, cómo reproducir la verificación y el orden de las migraciones.
