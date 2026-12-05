@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -293,5 +293,81 @@ describe('Alta de productos', () => {
     expect(await screen.findByRole('heading', { name: 'Ingresar' })).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toBe('Tu sesión venció. Ingresá de nuevo.');
     expect(sessionStorage.getItem(CLAVE_TOKEN)).toBeNull();
+  });
+});
+
+describe('Edición de productos', () => {
+  function iniciar(respuestas: Respuestas) {
+    sessionStorage.setItem(CLAVE_TOKEN, TOKEN);
+    const api = simularApi({ 'GET /api/sesiones/actual': () => Response.json({ usuario: cooperativa }), ...respuestas });
+    renderizarApp();
+    return api;
+  }
+
+  async function abrirEdicion() {
+    fireEvent.click(await screen.findByRole('button', { name: `Editar ${miel.nombre}` }));
+    return within(screen.getByRole('form', { name: `Editar ${miel.nombre}` }));
+  }
+
+  function patches(api: ReturnType<typeof simularApi>) {
+    return api.mock.calls.filter(([, opciones]) => opciones?.method === 'PATCH');
+  }
+
+  it('precarga los datos, envía una sola vez con doble clic, avisa y recarga el listado', async () => {
+    const modificada = { ...miel, precio: 3900, stock: 5 };
+    let responder: (respuesta: Response) => void = () => {};
+    let guardado = false;
+    const api = iniciar({
+      'GET /api/gestion/productos': () => Response.json([guardado ? modificada : miel]),
+      [`PATCH /api/gestion/productos/${miel.id}`]: () => new Promise<Response>((resolver) => {
+        responder = (respuesta) => {
+          guardado = true;
+          resolver(respuesta);
+        };
+      }),
+    });
+    const formulario = await abrirEdicion();
+    expect((formulario.getByLabelText('Precio') as HTMLInputElement).value).toBe('3500');
+
+    fireEvent.change(formulario.getByLabelText('Precio'), { target: { value: '3900' } });
+    fireEvent.change(formulario.getByLabelText('Stock'), { target: { value: '5' } });
+    const boton = formulario.getByRole('button', { name: 'Guardar cambios' });
+    fireEvent.click(boton);
+    fireEvent.click(boton);
+
+    expect(((await formulario.findByRole('button', { name: 'Guardando…' })) as HTMLButtonElement).disabled).toBe(true);
+    expect(patches(api)).toEqual([[
+      `/api/gestion/productos/${miel.id}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` },
+        body: JSON.stringify({ nombre: miel.nombre, precio: 3900, stock: 5, categoria: miel.categoria }),
+      },
+    ]]);
+
+    responder(Response.json(modificada));
+    expect(await screen.findByText('Se guardaron los cambios de «Miel de los Valles».')).toBeTruthy();
+    expect(await screen.findByText('Stock: 5')).toBeTruthy();
+    expect(screen.queryByRole('form', { name: `Editar ${miel.nombre}` })).toBeNull();
+    expect(patches(api)).toHaveLength(1);
+  });
+
+  it('muestra el error de la API, conserva el formulario y permite cancelar', async () => {
+    iniciar({
+      'GET /api/gestion/productos': () => Response.json([miel]),
+      [`PATCH /api/gestion/productos/${miel.id}`]: () => Response.json(
+        { error: 'El stock debe ser un número entero entre 0 y 2147483647' },
+        { status: 400 },
+      ),
+    });
+    const formulario = await abrirEdicion();
+
+    fireEvent.click(formulario.getByRole('button', { name: 'Guardar cambios' }));
+
+    expect((await formulario.findByRole('alert')).textContent)
+      .toBe('El stock debe ser un número entero entre 0 y 2147483647');
+    fireEvent.click(formulario.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('form', { name: `Editar ${miel.nombre}` })).toBeNull();
+    expect(screen.getByText('Stock: 2')).toBeTruthy();
   });
 });

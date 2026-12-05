@@ -320,3 +320,93 @@ describe('POST /gestion/productos', () => {
     });
   }
 });
+
+async function filaDeProducto(id: number) {
+  const { rows } = await db.query(
+    'SELECT cooperativa_id, nombre, precio::text AS precio, stock, categoria FROM productos WHERE id = $1',
+    [id],
+  );
+  return rows[0];
+}
+
+function modificar(id: number | string, cuerpo: object, token?: string) {
+  const solicitud = request(app).patch(`/gestion/productos/${id}`);
+  return (token ? solicitud.set('Authorization', `Bearer ${token}`) : solicitud).send(cuerpo);
+}
+
+describe('PATCH /gestion/productos/{id}', () => {
+  test('responde 401 sin sesión y 403 con rol comprador, sin cambios', async () => {
+    const antes = await filaDeProducto(1);
+    await modificar(1, { stock: 9 }).expect('WWW-Authenticate', 'Bearer').expect(401, NO_AUTENTICADO);
+    await modificar(1, { stock: 9 }, await tokenDe('comprador@example.com')).expect(403, SIN_PERMISO);
+    assert.deepEqual(await filaDeProducto(1), antes);
+  });
+
+  test('modifica precio y stock de un producto propio y el catálogo muestra los valores nuevos', async () => {
+    const token = await tokenDe('coop3@example.com');
+    const modificado = { ...cayote, precio: 3100.25, stock: 12 };
+
+    await modificar(1, { precio: 3100.25, stock: 12 }, token).expect(200, modificado);
+    await request(app).get('/productos?cooperativaId=3').expect(200, [modificado, miel]);
+    await pedir('/gestion/productos/1', token).expect(200, modificado);
+  });
+
+  test('cambia solo los campos enviados y quita espacios del nombre y la categoría', async () => {
+    const token = await tokenDe('coop3@example.com');
+
+    await modificar(2, { nombre: '  Miel de monte ', categoria: ' Dulces ' }, token)
+      .expect(200, { ...miel, nombre: 'Miel de monte', categoria: 'Dulces' });
+    await modificar(2, { stock: 0 }, token)
+      .expect(200, { ...miel, nombre: 'Miel de monte', categoria: 'Dulces', stock: 0 });
+  });
+
+  test('ignora el cooperativaId del body y el producto sigue en su cooperativa', async () => {
+    const token = await tokenDe('coop3@example.com');
+
+    await modificar(1, { stock: 7, cooperativaId: 4 }, token).expect(200, { ...cayote, stock: 7 });
+    assert.equal((await filaDeProducto(1)).cooperativa_id, 3);
+    await pedir('/gestion/productos', await tokenDe('coop4@example.com')).expect(200, [poncho]);
+  });
+
+  test('un producto de otra cooperativa y uno inexistente responden el mismo 404 sin cambios', async () => {
+    const token = await tokenDe('coop3@example.com');
+    const antes = await filaDeProducto(3);
+
+    const ajeno = await modificar(3, { precio: 1, stock: 0 }, token).expect(404);
+    const inexistente = await modificar(999999, { precio: 1, stock: 0 }, token).expect(404);
+
+    assert.deepEqual(ajeno.body, NO_ENCONTRADO);
+    assert.deepEqual(inexistente.body, ajeno.body);
+    assert.deepEqual(await filaDeProducto(3), antes);
+  });
+
+  const invalidos: Array<[string, object, string]> = [
+    ['stock negativo', { stock: -1 }, 'El stock debe ser un número entero entre 0 y 2147483647'],
+    ['stock no entero', { stock: 1.5 }, 'El stock debe ser un número entero entre 0 y 2147483647'],
+    ['stock mayor que integer', { stock: 2_147_483_648 }, 'El stock debe ser un número entero entre 0 y 2147483647'],
+    ['precio negativo', { precio: -1 }, 'El precio debe ser un número entre 0 y 9999999999.99 con hasta 2 decimales'],
+    ['precio como texto', { precio: '100' }, 'El precio debe ser un número entre 0 y 9999999999.99 con hasta 2 decimales'],
+    ['precio con 3 decimales', { precio: 1.234 }, 'El precio debe ser un número entre 0 y 9999999999.99 con hasta 2 decimales'],
+    ['precio nulo', { precio: null }, 'El precio debe ser un número entre 0 y 9999999999.99 con hasta 2 decimales'],
+    ['nombre vacío', { nombre: ' ' }, 'El nombre es obligatorio'],
+    ['categoría que no es texto', { categoria: 5 }, 'La categoría es obligatoria'],
+    ['un cambio válido junto a uno inválido', { nombre: 'Otro', stock: -1 }, 'El stock debe ser un número entero entre 0 y 2147483647'],
+    ['body vacío', {}, 'Enviá al menos un campo para modificar: nombre, precio, stock o categoría'],
+    ['solo cooperativaId', { cooperativaId: 4 }, 'Enviá al menos un campo para modificar: nombre, precio, stock o categoría'],
+    ['un arreglo', [{ stock: 1 }], 'Los datos del producto son inválidos'],
+  ];
+
+  for (const [caso, cuerpo, error] of invalidos) {
+    test(`responde 400 sin cambios con ${caso}`, async () => {
+      const antes = await filaDeProducto(1);
+      await modificar(1, cuerpo, await tokenDe('coop3@example.com')).expect(400, { error });
+      assert.deepEqual(await filaDeProducto(1), antes);
+    });
+  }
+
+  for (const id of ['abc', '0', '2147483648']) {
+    test(`responde 400 con el id ${id}`, async () => {
+      await modificar(id, { stock: 1 }, await tokenDe('coop3@example.com')).expect(400, { error: 'id inválido' });
+    });
+  }
+});

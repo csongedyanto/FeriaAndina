@@ -59,3 +59,24 @@ export async function crearProducto(
   );
   return rows[0];
 }
+
+const CAMPOS_EDITABLES = ['nombre', 'precio', 'stock', 'categoria'] as const;
+
+export async function modificarProducto(
+  db: BaseProductos,
+  cooperativaId: number,
+  productoId: number,
+  cambios: Partial<ProductoNuevo>,
+): Promise<Producto | null> {
+  const campos = CAMPOS_EDITABLES.filter((campo) => cambios[campo] !== undefined);
+  const valores = campos.map((campo) => cambios[campo] as number | string);
+  const asignaciones = campos.map((campo, indice) => `${campo} = $${indice + 3}`).join(', ');
+  const { rows } = await db.query(
+    `UPDATE productos
+        SET ${asignaciones}
+      WHERE id = $1 AND cooperativa_id = $2
+      RETURNING ${CAMPOS_PRODUCTO}`,
+    [productoId, cooperativaId, ...valores],
+  );
+  return rows[0] ?? null;
+}
