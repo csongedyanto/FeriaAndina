@@ -280,6 +280,15 @@ describe('POST /gestion/productos', () => {
       .expect(201, { id: 5, nombre: 'Telar', precio: 9_999_999_999.99, stock: 2_147_483_647, categoria: 'Textil' });
   });
 
+  test('guarda exactos los centavos de un precio cercano al máximo', async () => {
+    const token = await tokenDe('coop3@example.com');
+
+    await publicar({ ...yerba, precio: 9_999_999_999.03 }, token)
+      .expect(201, { id: 4, ...yerba, precio: 9_999_999_999.03 });
+    const { rows } = await db.query<{ precio: string }>('SELECT precio::text AS precio FROM productos WHERE id = 4');
+    assert.deepEqual(rows, [{ precio: '9999999999.03' }]);
+  });
+
   const invalidos: Array<[string, unknown, string]> = [
     ['sin body', undefined, 'Los datos del producto son inválidos'],
     ['un arreglo', [yerba], 'Los datos del producto son inválidos'],
@@ -290,6 +299,7 @@ describe('POST /gestion/productos', () => {
     ['precio negativo', { ...yerba, precio: -1 }, 'El precio debe ser un número entre 0 y 9999999999.99 con hasta 2 decimales'],
     ['precio como texto', { ...yerba, precio: '100' }, 'El precio debe ser un número entre 0 y 9999999999.99 con hasta 2 decimales'],
     ['precio con 3 decimales', { ...yerba, precio: 1.234 }, 'El precio debe ser un número entre 0 y 9999999999.99 con hasta 2 decimales'],
+    ['precio con 9 decimales', { ...yerba, precio: 0.000000001 }, 'El precio debe ser un número entre 0 y 9999999999.99 con hasta 2 decimales'],
     ['precio mayor que numeric(12,2)', { ...yerba, precio: 10_000_000_000 }, 'El precio debe ser un número entre 0 y 9999999999.99 con hasta 2 decimales'],
     ['precio nulo', { ...yerba, precio: null }, 'El precio debe ser un número entre 0 y 9999999999.99 con hasta 2 decimales'],
     ['stock negativo', { ...yerba, stock: -1 }, 'El stock debe ser un número entero entre 0 y 2147483647'],

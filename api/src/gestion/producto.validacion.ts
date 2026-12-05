@@ -13,8 +13,8 @@ function esPrecio(valor: unknown): valor is number {
   if (typeof valor !== 'number' || !Number.isFinite(valor) || valor < 0 || valor > PRECIO_MAXIMO) {
     return false;
   }
-  const centavos = valor * 100;
-  return Math.abs(centavos - Math.round(centavos)) < 1e-6;
+  // String() da el decimal más corto que representa al número, sin errores de redondeo.
+  return /^\d+(\.\d{1,2})?$/.test(String(valor));
 }
 
 function esStock(valor: unknown): valor is number {
