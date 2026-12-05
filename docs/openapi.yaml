@@ -296,6 +296,37 @@ paths:
         '404': { $ref: '#/components/responses/NoEncontrado' }
         '500': { $ref: '#/components/responses/ErrorInterno' }
 
+  /gestion/pedidos:
+    get:
+      summary: Lista los pedidos de la cooperativa de la sesión
+      description: >-
+        La cooperativa sale de la sesión: si la query trae cooperativaId, se ignora. Devuelve hasta 20 pedidos
+        por página, del más nuevo al más antiguo, con sus ítems, cantidades, precio unitario de la compra y estado.
+        Los ítems de productos dados de baja se conservan.
+      security:
+        - sesion: []
+      parameters:
+        - name: pagina
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        '200':
+          description: Pedidos de la cooperativa. Puede estar vacía.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 20
+                items: { $ref: '#/components/schemas/PedidoCooperativa' }
+        '400':
+          description: Página inválida.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
   /sesiones:
     post:
       summary: Inicia sesión con email y clave
@@ -444,6 +475,37 @@ components:
         precio: { type: number, minimum: 0, maximum: 9999999999.99, multipleOf: 0.01 }
         stock: { type: integer, minimum: 0, maximum: 2147483647 }
         categoria: { type: string, minLength: 1, pattern: '\S' }
+    PedidoCooperativa:
+      type: object
+      required: [id, estado, comprador, total, items]
+      properties:
+        id: { $ref: '#/components/schemas/EnteroPositivo' }
+        estado:
+          type: string
+          description: Los pedidos anteriores a HU-06 pueden seguir en pendiente hasta la migración de HU-08.
+          enum: [pendiente, recibido, preparado]
+        comprador:
+          type: [string, 'null']
+          format: email
+          description: Email del comprador. Es null en pedidos creados antes de HU-06.
+        total:
+          type: number
+          description: Suma de cantidad por precio unitario de cada ítem.
+        items:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/ItemPedidoCooperativa' }
+    ItemPedidoCooperativa:
+      type: object
+      required: [productoId, nombre, cantidad, precioUnitario]
+      properties:
+        productoId: { $ref: '#/components/schemas/EnteroPositivo' }
+        nombre: { type: string }
+        cantidad: { $ref: '#/components/schemas/EnteroPositivo' }
+        precioUnitario:
+          type: number
+          minimum: 0
+          description: Precio del producto en el momento de la compra.
     Error:
       type: object
       required: [error]
