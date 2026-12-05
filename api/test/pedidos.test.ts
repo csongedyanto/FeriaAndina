@@ -171,4 +171,20 @@ describe('POST /pedidos con sesión', () => {
     assert.deepEqual(respuesta.body, { error: 'Uno de los productos no existe' });
     await verificarQueNoHuboCambios();
   });
+
+  test('dos compradores que piden a la vez la última unidad: un 201, un 409 y stock cero', async () => {
+    const tokens = [await tokenDe('uno@example.com'), await tokenDe('dos@example.com')];
+    for (let ronda = 0; ronda < 5; ronda += 1) {
+      await db.query('TRUNCATE items_pedido, pedidos; UPDATE productos SET stock = 1 WHERE id = 3');
+      const cuerpo = { cooperativaId: 4, items: [{ productoId: 3, cantidad: 1 }] };
+
+      const respuestas = await Promise.all(tokens.map((token) => enviar(cuerpo, token)));
+
+      assert.deepEqual(respuestas.map((respuesta) => respuesta.status).sort(), [201, 409]);
+      const stock = await db.query('SELECT stock FROM productos WHERE id = 3');
+      assert.equal(stock.rows[0].stock, 0);
+      const pedidos = await db.query('SELECT count(*)::int AS cantidad FROM pedidos');
+      assert.equal(pedidos.rows[0].cantidad, 1);
+    }
+  });
 });

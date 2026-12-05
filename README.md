@@ -78,7 +78,7 @@ Dejá la API abierta. En otra terminal, desde la raíz del repositorio, iniciá 
 npm.cmd --prefix web run dev -- --host 127.0.0.1
 ```
 
-Dejá las dos terminales abiertas y entrá a la dirección que Vite muestra junto a `Local:`. La pantalla pide email y clave. El comprador ve el catálogo de la cooperativa `3`; la cooperativa publica productos y ve los de su propia cooperativa. La sesión dura 8 horas y se cierra con «Cerrar sesión» o al cerrar la pestaña.
+Dejá las dos terminales abiertas y entrá a la dirección que Vite muestra junto a `Local:`. La pantalla pide email y clave. El comprador ve el catálogo de la cooperativa `3`; la cooperativa publica, edita y da de baja sus productos, avanza sus pedidos de recibido a preparado y a entregado, y consulta las ventas por mes en la pestaña «Ventas». La sesión dura 8 horas y se cierra con «Cerrar sesión» o al cerrar la pestaña.
 
 Si el catálogo muestra un error de conexión, abrí `http://127.0.0.1:3000/productos?cooperativaId=3` para comprobar que la API devuelve los productos.
 
@@ -100,4 +100,5 @@ npm.cmd --prefix web test
 - `api/sql/` contiene los scripts de la base de desarrollo.
 - `api/test/` contiene las pruebas unitarias y de integración de la API.
 - `web/` contiene el catálogo y las pruebas del frontend.
-- `docs/` contiene la documentación y las bitácoras de los módulos.
+- `docs/` contiene la documentación y las bitácoras de los módulos. `docs/bitacora.md`, `docs/impacto.md` y `docs/cheatsheet.md` resumen el uso de IA del Módulo 6.
+- `.agents/skills/` contiene la biblioteca de prompts del proyecto.

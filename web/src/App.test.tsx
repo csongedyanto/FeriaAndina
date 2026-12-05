@@ -240,6 +240,33 @@ describe('Alta de productos', () => {
     expect((screen.getByLabelText('Nombre') as HTMLInputElement).value).toBe('');
   });
 
+  it('al cerrar sesión e ingresar con otra cooperativa no quedan avisos de la cuenta anterior', async () => {
+    const otra: Usuario = { id: 3, email: 'otra@example.com', rol: 'cooperativa', cooperativaId: 8 };
+    let usuarioActual: Usuario | null = cooperativa;
+    iniciarComoCooperativa({
+      'GET /api/gestion/productos': () => Response.json(usuarioActual === cooperativa ? [miel] : []),
+      'POST /api/gestion/productos': () => Response.json(yerba, { status: 201 }),
+      'DELETE /api/sesiones/actual': () => {
+        usuarioActual = null;
+        return new Response(null, { status: 204 });
+      },
+      'POST /api/sesiones': () => {
+        usuarioActual = otra;
+        return sesionCreada(otra)();
+      },
+    });
+    await completarAlta();
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar' }));
+    expect(await screen.findByText('Se publicó «Yerba agroecológica».')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+    await completarIngreso(otra.email, 'clave-de-prueba');
+
+    expect(await screen.findByText('Tu cooperativa todavía no tiene productos.')).toBeTruthy();
+    expect(screen.queryByText(/Yerba agroecológica/)).toBeNull();
+    expect(screen.queryByText(miel.nombre)).toBeNull();
+  });
+
   it('muestra el error de la API, conserva los datos y no recarga el listado', async () => {
     const api = iniciarComoCooperativa({
       'GET /api/gestion/productos': () => Response.json([]),

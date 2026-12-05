@@ -1,4 +1,4 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+import { createAsyncThunk, createSlice, isAnyOf } from '@reduxjs/toolkit';
 import type { Usuario } from '../types';
 
 export const CLAVE_TOKEN = 'feriaAndina.token';
@@ -114,4 +114,7 @@ const sesionSlice = createSlice({
 });
 
 export const { sesionVencida } = sesionSlice.actions;
+
+/** Los datos de una cuenta no deben quedar a la vista de la siguiente en la misma pestaña. */
+export const cambioDeCuenta = isAnyOf(iniciarSesion.fulfilled, cerrarSesion.pending, sesionVencida);
 export default sesionSlice.reducer;
