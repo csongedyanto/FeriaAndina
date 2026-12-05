@@ -59,3 +59,49 @@ export async function crearProducto(
   );
   return rows[0];
 }
+
+const CAMPOS_EDITABLES = ['nombre', 'precio', 'stock', 'categoria'] as const;
+
+export async function modificarProducto(
+  db: BaseProductos,
+  cooperativaId: number,
+  productoId: number,
+  cambios: Partial<ProductoNuevo>,
+): Promise<Producto | null> {
+  const campos = CAMPOS_EDITABLES.filter((campo) => cambios[campo] !== undefined);
+  const valores = campos.map((campo) => cambios[campo] as number | string);
+  const asignaciones = campos.map((campo, indice) => `${campo} = $${indice + 3}`).join(', ');
+  const { rows } = await db.query(
+    `UPDATE productos
+        SET ${asignaciones}
+      WHERE id = $1 AND cooperativa_id = $2
+      RETURNING ${CAMPOS_PRODUCTO}`,
+    [productoId, cooperativaId, ...valores],
+  );
+  return rows[0] ?? null;
+}
+
+/**
+ * Suma en la misma sentencia para no pisar compras ni altas simultáneas.
+ * Devuelve 'excede' si el resultado no entra en la columna integer.
+ */
+export async function agregarStock(
+  db: BaseProductos,
+  cooperativaId: number,
+  productoId: number,
+  unidades: number,
+): Promise<Producto | 'excede' | null> {
+  const { rows } = await db.query(
+    `UPDATE productos
+        SET stock = stock + $3
+      WHERE id = $1 AND cooperativa_id = $2 AND stock <= 2147483647 - $3
+      RETURNING ${CAMPOS_PRODUCTO}`,
+    [productoId, cooperativaId, unidades],
+  );
+  if (rows[0]) return rows[0];
+  const existe = await db.query(
+    'SELECT 1 FROM productos WHERE id = $1 AND cooperativa_id = $2',
+    [productoId, cooperativaId],
+  );
+  return existe.rows.length > 0 ? 'excede' : null;
+}

@@ -115,3 +115,29 @@ test('POST /gestion/productos responde 500 genérico si falla el INSERT', async 
   assert.ok(!JSON.stringify(respuesta.body).includes('Detalle interno'));
   assert.equal(registro.mock.callCount(), 1);
 });
+
+test('PATCH /gestion/productos/{id} responde 500 genérico si falla el UPDATE', async (t) => {
+  const registro = t.mock.method(console, 'error', () => {});
+  const fila = { id: 1, email: 'coop@example.com', rol: 'cooperativa', cooperativa_id: 3 };
+  const app = crearApp(
+    {
+      async query() {
+        throw new Error('Detalle interno ficticio');
+      },
+    },
+    undefined,
+    {
+      async query<Fila extends object>() {
+        return { rows: [fila] as unknown as Fila[] };
+      },
+    },
+  );
+
+  const respuesta = await request(app).patch('/gestion/productos/1')
+    .set('Authorization', `Bearer ${'a'.repeat(43)}`)
+    .send({ stock: 1 })
+    .expect(500, { error: 'Error interno del servidor' });
+
+  assert.ok(!JSON.stringify(respuesta.body).includes('Detalle interno'));
+  assert.equal(registro.mock.callCount(), 1);
+});

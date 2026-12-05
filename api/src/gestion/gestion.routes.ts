@@ -5,14 +5,23 @@ import {
   ID_MAXIMO,
 } from '../productos/productos.routes.js';
 import {
+  agregarStock,
   buscarProductoDeCooperativa,
   crearProducto,
   listarProductos,
+  modificarProducto,
   type BaseProductos,
 } from '../productos/productos.servicio.js';
-import { leerProductoNuevo } from './producto.validacion.js';
+import { leerCambiosProducto, leerProductoNuevo, leerUnidades } from './producto.validacion.js';
 import { cooperativaDeSesion, exigirRol, exigirSesion } from '../sesiones/sesiones.routes.js';
 import type { BaseSesiones } from '../sesiones/sesiones.servicio.js';
+
+function leerId(valor: unknown): number | null {
+  const id = enteroPositivo(valor);
+  return Number.isNaN(id) || id > ID_MAXIMO ? null : id;
+}
+
+const NO_ENCONTRADO = { error: 'Producto no encontrado' };
 
 export function crearRouterGestion(dbProductos: BaseProductos, dbSesiones: BaseSesiones): Router {
   const router = Router();
@@ -41,15 +50,59 @@ export function crearRouterGestion(dbProductos: BaseProductos, dbSesiones: BaseS
   });
 
   router.get('/productos/:id', async (req, res) => {
-    const id = enteroPositivo(req.params.id);
-    if (Number.isNaN(id) || id > ID_MAXIMO) {
+    const id = leerId(req.params.id);
+    if (id === null) {
       res.status(400).json({ error: 'id inválido' });
       return;
     }
 
     const producto = await buscarProductoDeCooperativa(dbProductos, cooperativaDeSesion(res), id);
     if (!producto) {
-      res.status(404).json({ error: 'Producto no encontrado' });
+      res.status(404).json(NO_ENCONTRADO);
+      return;
+    }
+    res.json(producto);
+  });
+
+  router.post('/productos/:id/stock', async (req, res) => {
+    const id = leerId(req.params.id);
+    if (id === null) {
+      res.status(400).json({ error: 'id inválido' });
+      return;
+    }
+    const lectura = leerUnidades(req.body);
+    if ('error' in lectura) {
+      res.status(400).json({ error: lectura.error });
+      return;
+    }
+
+    const producto = await agregarStock(dbProductos, cooperativaDeSesion(res), id, lectura.unidades);
+    if (producto === null) {
+      res.status(404).json(NO_ENCONTRADO);
+      return;
+    }
+    if (producto === 'excede') {
+      res.status(400).json({ error: 'El stock resultante supera el máximo de 2147483647' });
+      return;
+    }
+    res.json(producto);
+  });
+
+  router.patch('/productos/:id', async (req, res) => {
+    const id = leerId(req.params.id);
+    if (id === null) {
+      res.status(400).json({ error: 'id inválido' });
+      return;
+    }
+    const lectura = leerCambiosProducto(req.body);
+    if ('error' in lectura) {
+      res.status(400).json({ error: lectura.error });
+      return;
+    }
+
+    const producto = await modificarProducto(dbProductos, cooperativaDeSesion(res), id, lectura.cambios);
+    if (!producto) {
+      res.status(404).json(NO_ENCONTRADO);
       return;
     }
     res.json(producto);

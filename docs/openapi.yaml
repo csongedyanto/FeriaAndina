@@ -182,6 +182,82 @@ paths:
         '404': { $ref: '#/components/responses/NoEncontrado' }
         '500': { $ref: '#/components/responses/ErrorInterno' }
 
+    patch:
+      summary: Modifica un producto de la cooperativa de la sesión
+      description: >-
+        Cambia solo los campos enviados: nombre, precio, stock o categoría. El stock enviado reemplaza al actual.
+        Si el body trae cooperativaId u otros campos, se ignoran. Un producto de otra cooperativa responde
+        igual que uno inexistente. Con datos inválidos, con un producto ajeno o inexistente no cambia nada.
+      security:
+        - sesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdProducto'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CambiosProducto' }
+            example:
+              precio: 3900
+              stock: 12
+      responses:
+        '200':
+          description: Producto con los valores nuevos.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Producto' }
+        '400':
+          description: ID inválido, ningún campo para cambiar o un campo fuera de los límites de la tabla.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: El stock debe ser un número entero entre 0 y 2147483647
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
+  /gestion/productos/{id}/stock:
+    post:
+      summary: Suma unidades al stock de un producto de la cooperativa de la sesión
+      description: >-
+        Suma las unidades al stock guardado en una sola operación de la base (stock = stock + unidades), así no
+        se pierden ventas ni otras altas simultáneas. Si el body trae cooperativaId, se ignora. Un producto de otra
+        cooperativa responde igual que uno inexistente. Con datos inválidos no cambia nada.
+      security:
+        - sesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdProducto'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [unidades]
+              properties:
+                unidades: { type: integer, minimum: 1, maximum: 2147483647 }
+            example:
+              unidades: 3
+      responses:
+        '200':
+          description: Producto con el stock actualizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Producto' }
+        '400':
+          description: ID inválido, unidades que no son un entero positivo o un stock resultante mayor a 2147483647.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: Las unidades deben ser un número entero mayor a 0
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
   /sesiones:
     post:
       summary: Inicia sesión con email y clave
@@ -316,6 +392,15 @@ components:
       type: object
       description: Otros campos, como cooperativaId, se ignoran. El nombre y la categoría se guardan sin espacios al inicio ni al final.
       required: [nombre, precio, stock, categoria]
+      properties:
+        nombre: { type: string, minLength: 1, pattern: '\S' }
+        precio: { type: number, minimum: 0, maximum: 9999999999.99, multipleOf: 0.01 }
+        stock: { type: integer, minimum: 0, maximum: 2147483647 }
+        categoria: { type: string, minLength: 1, pattern: '\S' }
+    CambiosProducto:
+      type: object
+      description: Al menos uno de los campos. Otros campos, como cooperativaId, se ignoran.
+      minProperties: 1
       properties:
         nombre: { type: string, minLength: 1, pattern: '\S' }
         precio: { type: number, minimum: 0, maximum: 9999999999.99, multipleOf: 0.01 }

@@ -13,6 +13,8 @@ El formato sigue Keep a Changelog y el proyecto usa Semantic Versioning.
 - Formulario de ingreso, cierre de sesión y vista de solo lectura para la cooperativa.
 - Rutas `GET /gestion/productos` y `GET /gestion/productos/{id}`, que toman la cooperativa de la sesión y exigen el rol cooperativa.
 - `POST /gestion/productos` y formulario de alta en la vista de la cooperativa.
+- `PATCH /gestion/productos/{id}` y edición de productos desde la vista de la cooperativa.
+- `POST /gestion/productos/{id}/stock` y acción «Agregar stock» en cada producto de la cooperativa.
 
 ### Changed
 

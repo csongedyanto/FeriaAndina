@@ -37,38 +37,90 @@ export type DatosProducto = Omit<Producto, 'id'> | {
   categoria: string;
 };
 
-export const publicarProducto = createAsyncThunk<
-  Producto,
-  { token: string; producto: DatosProducto },
-  { rejectValue: string }
->('gestion/publicarProducto', async ({ token, producto }, { dispatch, rejectWithValue }) => {
+async function enviarProducto(
+  url: string,
+  method: 'POST' | 'PATCH',
+  token: string,
+  producto: DatosProducto,
+  error: string,
+  dispatch: (accion: ReturnType<typeof sesionVencida>) => unknown,
+): Promise<Producto | { error: string }> {
   let respuesta: Response;
   try {
-    respuesta = await fetch('/api/gestion/productos', {
-      method: 'POST',
+    respuesta = await fetch(url, {
+      method,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(producto),
     });
   } catch {
-    return rejectWithValue('No pudimos conectar con el servidor.');
+    return { error: 'No pudimos conectar con el servidor.' };
   }
 
   if (respuesta.status === 401) {
     sessionStorage.removeItem(CLAVE_TOKEN);
     dispatch(sesionVencida());
-    return rejectWithValue('Tu sesión venció.');
+    return { error: 'Tu sesión venció.' };
   }
 
   const datos: unknown = await respuesta.json().catch(() => undefined);
-  if (respuesta.status === 400) {
+  if (respuesta.status === 400 || respuesta.status === 404) {
     const mensaje = typeof datos === 'object' && datos !== null && 'error' in datos
       && typeof datos.error === 'string' ? datos.error : 'Revisá los datos del producto.';
-    return rejectWithValue(mensaje);
+    return { error: mensaje };
   }
-  if (!respuesta.ok || !esProducto(datos)) {
-    return rejectWithValue('No pudimos publicar el producto. Probá de nuevo.');
-  }
+  if (!respuesta.ok || !esProducto(datos)) return { error };
   return datos;
+}
+
+export const publicarProducto = createAsyncThunk<
+  Producto,
+  { token: string; producto: DatosProducto },
+  { rejectValue: string }
+>('gestion/publicarProducto', async ({ token, producto }, { dispatch, rejectWithValue }) => {
+  const resultado = await enviarProducto(
+    '/api/gestion/productos', 'POST', token, producto,
+    'No pudimos publicar el producto. Probá de nuevo.', dispatch,
+  );
+  return 'error' in resultado ? rejectWithValue(resultado.error) : resultado;
+});
+
+export const modificarProducto = createAsyncThunk<
+  Producto,
+  { token: string; id: number; producto: DatosProducto },
+  { rejectValue: string }
+>('gestion/modificarProducto', async ({ token, id, producto }, { dispatch, rejectWithValue }) => {
+  const resultado = await enviarProducto(
+    `/api/gestion/productos/${id}`, 'PATCH', token, producto,
+    'No pudimos guardar los cambios. Probá de nuevo.', dispatch,
+  );
+  return 'error' in resultado ? rejectWithValue(resultado.error) : resultado;
+});
+
+export const agregarStock = createAsyncThunk<
+  Producto,
+  { token: string; id: number; unidades: number },
+  { rejectValue: string }
+>('gestion/agregarStock', async ({ token, id, unidades }, { dispatch, rejectWithValue }) => {
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(`/api/gestion/productos/${id}/stock`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ unidades }),
+    });
+  } catch {
+    return rejectWithValue('No pudimos conectar con el servidor.');
+  }
+  if (respuesta.status === 401) {
+    sessionStorage.removeItem(CLAVE_TOKEN);
+    dispatch(sesionVencida());
+    return rejectWithValue('Tu sesión venció.');
+  }
+  const datos: unknown = await respuesta.json().catch(() => undefined);
+  if (respuesta.ok && esProducto(datos)) return datos;
+  const mensaje = typeof datos === 'object' && datos !== null && 'error' in datos
+    && typeof datos.error === 'string' ? datos.error : 'No pudimos agregar el stock. Probá de nuevo.';
+  return rejectWithValue(mensaje);
 });
 
 type EstadoAlta = {
@@ -77,21 +129,43 @@ type EstadoAlta = {
   creado?: Producto;
 };
 
+type EstadoEdicion = {
+  estado: 'inactivo' | 'enviando' | 'error' | 'guardado';
+  error?: string;
+  guardado?: Producto;
+};
+
 type EstadoGestion = {
   productos: Producto[];
   estado: 'inicial' | 'cargando' | 'listo' | 'error';
   solicitudActual?: string;
   alta: EstadoAlta;
+  edicion: EstadoEdicion;
 };
 
-const estadoInicial: EstadoGestion = { productos: [], estado: 'inicial', alta: { estado: 'inactivo' } };
+const estadoInicial: EstadoGestion = { productos: [], estado: 'inicial', alta: { estado: 'inactivo' },
+  edicion: { estado: 'inactivo' },
+};
 
 const gestionSlice = createSlice({
   name: 'gestion',
   initialState: estadoInicial,
-  reducers: {},
+  reducers: {
+    edicionCancelada: (state) => {
+      state.edicion = { estado: 'inactivo' };
+    },
+  },
   extraReducers: (builder) => {
     builder
+      .addCase(modificarProducto.pending, (state) => {
+        state.edicion = { estado: 'enviando' };
+      })
+      .addCase(modificarProducto.fulfilled, (state, action) => {
+        state.edicion = { estado: 'guardado', guardado: action.payload };
+      })
+      .addCase(modificarProducto.rejected, (state, action) => {
+        state.edicion = { estado: 'error', error: action.payload ?? 'No pudimos guardar los cambios. Probá de nuevo.' };
+      })
       .addCase(publicarProducto.pending, (state) => {
         state.alta = { estado: 'enviando' };
       })
@@ -121,4 +195,5 @@ const gestionSlice = createSlice({
   },
 });
 
+export const { edicionCancelada } = gestionSlice.actions;
 export default gestionSlice.reducer;
