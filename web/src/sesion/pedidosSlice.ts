@@ -1,6 +1,6 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import type { PedidoCooperativa } from '../types';
-import { CLAVE_TOKEN, sesionVencida } from './sesionSlice';
+import { CLAVE_TOKEN, cambioDeCuenta, sesionVencida } from './sesionSlice';
 
 export type Despachar = (accion: ReturnType<typeof sesionVencida>) => unknown;
 
@@ -105,7 +105,8 @@ const pedidosSlice = createSlice({
           pedidoId: action.meta.arg.id,
           error: action.payload ?? 'No pudimos cambiar el estado del pedido.',
         };
-      });
+      })
+      .addMatcher(cambioDeCuenta, () => estadoInicial);
   },
 });
 

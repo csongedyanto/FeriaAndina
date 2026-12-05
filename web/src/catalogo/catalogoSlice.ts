@@ -1,4 +1,5 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+import { cambioDeCuenta } from '../sesion/sesionSlice';
 import type { Producto } from '../types';
 
 export function esProducto(valor: unknown): valor is Producto {
@@ -67,7 +68,8 @@ const catalogoSlice = createSlice({
         if (state.solicitudActual !== action.meta.requestId) return;
         state.estado = action.meta.aborted ? 'inicial' : 'error';
         state.solicitudActual = undefined;
-      });
+      })
+      .addMatcher(cambioDeCuenta, () => estadoInicial);
   },
 });
 

@@ -20,6 +20,10 @@ El formato sigue Keep a Changelog y el proyecto usa Semantic Versioning.
 - `PATCH /gestion/pedidos/{id}` con las transiciones recibido → preparado → entregado, fecha de entrega y migración `api/sql/pedidos-estados.sql` (los pedidos `pendiente` pasan a `recibido`). Botones «Marcar como preparado» y «Marcar como entregado».
 - `GET /gestion/ventas` y pestaña «Ventas» con unidades e importe por producto en el mes de entrega.
 
+### Fixed
+
+- Al cerrar sesión, vencer la sesión o ingresar con otra cuenta en la misma pestaña se limpian productos, avisos, pedidos, ventas y catálogo de la cuenta anterior.
+
 ### Changed
 
 - `POST /pedidos` exige sesión de comprador (401 sin sesión, 403 para cooperativas), guarda `comprador_id` de la sesión, el estado inicial `recibido` y el precio unitario de cada ítem (`api/sql/pedidos-comprador.sql`). El catálogo envía el token al confirmar.

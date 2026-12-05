@@ -1,7 +1,7 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { esProducto } from '../catalogo/catalogoSlice';
 import type { Producto } from '../types';
-import { CLAVE_TOKEN, sesionVencida } from './sesionSlice';
+import { CLAVE_TOKEN, cambioDeCuenta, sesionVencida } from './sesionSlice';
 
 export const cargarMisProductos = createAsyncThunk<
   Producto[],
@@ -233,7 +233,8 @@ const gestionSlice = createSlice({
         state.estado = action.meta.aborted || action.payload === 'sesionVencida' ? 'inicial' : 'error';
         state.productos = [];
         state.solicitudActual = undefined;
-      });
+      })
+      .addMatcher(cambioDeCuenta, () => estadoInicial);
   },
 });
 

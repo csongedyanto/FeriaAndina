@@ -1,4 +1,5 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+import { cambioDeCuenta } from './sesionSlice';
 import type { VentasMes } from '../types';
 import { pedirConSesion } from './pedidosSlice';
 
@@ -39,7 +40,8 @@ const ventasSlice = createSlice({
       .addCase(cargarVentas.rejected, (state, action) => {
         if (action.meta.aborted) return;
         state.estado = 'error';
-      });
+      })
+      .addMatcher(cambioDeCuenta, () => estadoInicial);
   },
 });
 
