@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { Pool } from 'pg';
 import request from 'supertest';
 import { crearApp } from '../src/app.js';
 import { crearUsuario } from '../src/sesiones/sesiones.servicio.js';
+import { instalarEsquema } from './esquema.js';
 
 const url = process.env.DATABASE_URL_TEST;
 
@@ -31,19 +30,13 @@ const cayote = { id: 1, nombre: 'Dulce de cayote', precio: 2800, stock: 4, categ
 const miel = { id: 2, nombre: 'Miel de los Valles', precio: 3500, stock: 2, categoria: 'Alimentos' };
 const poncho = { id: 3, nombre: 'Poncho', precio: 45000, stock: 1, categoria: 'Textil' };
 
-async function leerSql(archivo: string) {
-  return readFile(join(__dirname, '..', '..', 'sql', archivo), 'utf8');
-}
-
 before(async () => {
   const resultado = await db.query<{ nombre: string }>('SELECT current_database() AS nombre');
   assert.equal(resultado.rows[0].nombre, 'feria_andina_test');
   await db.query(`CREATE SCHEMA ${esquema}`);
   esquemaCreado = true;
 
-  for (const archivo of ['productos.sql', 'pedidos.sql', 'usuarios.sql']) {
-    await db.query(await leerSql(archivo));
-  }
+  await instalarEsquema(db);
 });
 
 beforeEach(async () => {
@@ -466,4 +459,75 @@ describe('POST /gestion/productos/{id}/stock', () => {
   test('responde 400 con un id inválido', async () => {
     await sumarStock('abc', { unidades: 1 }, await tokenDe('coop3@example.com')).expect(400, { error: 'id inválido' });
   });
+});
+
+function darDeBaja(id: number | string, token?: string) {
+  const solicitud = request(app).delete(`/gestion/productos/${id}`);
+  return token ? solicitud.set('Authorization', `Bearer ${token}`) : solicitud;
+}
+
+async function bajaDe(id: number) {
+  const { rows } = await db.query<{ baja: boolean }>(
+    'SELECT dado_de_baja_en IS NOT NULL AS baja FROM productos WHERE id = $1',
+    [id],
+  );
+  return rows[0]?.baja;
+}
+
+describe('DELETE /gestion/productos/{id}', () => {
+  test('responde 401 sin sesión y 403 con rol comprador, sin dar de baja', async () => {
+    await darDeBaja(1).expect('WWW-Authenticate', 'Bearer').expect(401, NO_AUTENTICADO);
+    await darDeBaja(1, await tokenDe('comprador@example.com')).expect(403, SIN_PERMISO);
+    assert.equal(await bajaDe(1), false);
+  });
+
+  test('da de baja un producto propio: sale del catálogo y de la gestión', async () => {
+    const token = await tokenDe('coop3@example.com');
+
+    await darDeBaja(1, token).expect(204, '');
+
+    assert.equal(await bajaDe(1), true);
+    await request(app).get('/productos?cooperativaId=3').expect(200, [miel]);
+    await pedir('/gestion/productos', token).expect(200, [miel]);
+    await pedir('/gestion/productos/1', token).expect(404, NO_ENCONTRADO);
+    await modificar(1, { stock: 9 }, token).expect(404, NO_ENCONTRADO);
+    await sumarStock(1, { unidades: 3 }, token).expect(404, NO_ENCONTRADO);
+    assert.equal((await filaDeProducto(1)).stock, cayote.stock);
+  });
+
+  test('conserva el producto y los ítems de pedidos anteriores', async () => {
+    await db.query(`
+      INSERT INTO pedidos (cooperativa_id) VALUES (3);
+      INSERT INTO items_pedido (pedido_id, producto_id, cantidad) VALUES (1, 1, 2);
+    `);
+
+    await darDeBaja(1, await tokenDe('coop3@example.com')).expect(204);
+
+    const { rows } = await db.query(
+      `SELECT i.cantidad, p.nombre FROM items_pedido i JOIN productos p ON p.id = i.producto_id
+        WHERE i.pedido_id = 1`,
+    );
+    assert.deepEqual(rows, [{ cantidad: 2, nombre: 'Dulce de cayote' }]);
+  });
+
+  test('un producto ajeno, inexistente o ya dado de baja responde el mismo 404 sin cambios', async () => {
+    const token = await tokenDe('coop3@example.com');
+    await darDeBaja(2, token).expect(204);
+
+    const ajeno = await darDeBaja(3, token).expect(404);
+    const inexistente = await darDeBaja(999999, token).expect(404);
+    const repetido = await darDeBaja(2, token).expect(404);
+
+    assert.deepEqual(ajeno.body, NO_ENCONTRADO);
+    assert.deepEqual(inexistente.body, ajeno.body);
+    assert.deepEqual(repetido.body, ajeno.body);
+    assert.equal(await bajaDe(3), false);
+    await request(app).get('/productos?cooperativaId=4').expect(200, [poncho]);
+  });
+
+  for (const id of ['abc', '0', '2147483648']) {
+    test(`responde 400 con el id ${id}`, async () => {
+      await darDeBaja(id, await tokenDe('coop3@example.com')).expect(400, { error: 'id inválido' });
+    });
+  }
 });

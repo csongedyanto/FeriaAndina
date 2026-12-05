@@ -422,3 +422,62 @@ describe('Agregar stock', () => {
     expect(api.mock.calls.some(([, opciones]) => opciones?.method === 'POST')).toBe(false);
   });
 });
+
+describe('Baja de productos', () => {
+  function iniciar(respuestas: Respuestas) {
+    sessionStorage.setItem(CLAVE_TOKEN, TOKEN);
+    const api = simularApi({ 'GET /api/sesiones/actual': () => Response.json({ usuario: cooperativa }), ...respuestas });
+    renderizarApp();
+    return api;
+  }
+
+  function bajas(api: ReturnType<typeof simularApi>) {
+    return api.mock.calls.filter(([, opciones]) => opciones?.method === 'DELETE');
+  }
+
+  it('pide confirmación, envía una sola baja con doble clic y recarga el listado', async () => {
+    let dadoDeBaja = false;
+    let responder: () => void = () => {};
+    const api = iniciar({
+      'GET /api/gestion/productos': () => Response.json(dadoDeBaja ? [] : [miel]),
+      [`DELETE /api/gestion/productos/${miel.id}`]: () => new Promise<Response>((resolver) => {
+        responder = () => {
+          dadoDeBaja = true;
+          resolver(new Response(null, { status: 204 }));
+        };
+      }),
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: `Dar de baja ${miel.nombre}` }));
+    expect(bajas(api)).toHaveLength(0);
+    const confirmacion = within(screen.getByRole('group', { name: `Confirmar baja de ${miel.nombre}` }));
+    const boton = confirmacion.getByRole('button', { name: 'Confirmar baja' });
+    fireEvent.click(boton);
+    fireEvent.click(boton);
+
+    expect(((await confirmacion.findByRole('button', { name: 'Dando de baja…' })) as HTMLButtonElement).disabled).toBe(true);
+    expect(bajas(api)).toEqual([[
+      `/api/gestion/productos/${miel.id}`,
+      { method: 'DELETE', headers: { Authorization: `Bearer ${TOKEN}` } },
+    ]]);
+
+    responder();
+    expect(await screen.findByText('Se dio de baja «Miel de los Valles».')).toBeTruthy();
+    expect(await screen.findByText('Tu cooperativa todavía no tiene productos.')).toBeTruthy();
+  });
+
+  it('cancelar no envía la baja y un 404 muestra el error', async () => {
+    const api = iniciar({
+      'GET /api/gestion/productos': () => Response.json([miel]),
+      [`DELETE /api/gestion/productos/${miel.id}`]: () => Response.json({ error: 'Producto no encontrado' }, { status: 404 }),
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: `Dar de baja ${miel.nombre}` }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(bajas(api)).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: `Dar de baja ${miel.nombre}` }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar baja' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('El producto ya no está disponible.');
+  });
+});

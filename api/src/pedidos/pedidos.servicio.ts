@@ -38,7 +38,7 @@ export async function crearPedido(
     }>(
       `SELECT id, cooperativa_id, stock
        FROM productos
-       WHERE id = ANY($1::int[])
+       WHERE id = ANY($1::int[]) AND dado_de_baja_en IS NULL
        ORDER BY id
        FOR UPDATE`,
       [[...cantidades.keys()]],
