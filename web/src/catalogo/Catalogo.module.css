@@ -115,3 +115,28 @@
   outline: 3px solid #208b7c;
   outline-offset: 3px;
 }
+
+.encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.encabezado p {
+  margin: 0;
+}
+
+.formulario {
+  display: grid;
+  gap: 1rem;
+  max-width: 24rem;
+  height: auto;
+}
+
+.formulario label {
+  display: grid;
+  gap: 0.35rem;
+}

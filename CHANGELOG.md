@@ -5,6 +5,13 @@ El formato sigue Keep a Changelog y el proyecto usa Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Inicio, consulta y cierre de sesión con roles cooperativa y comprador (`/sesiones`).
+- Tabla `usuarios` con claves guardadas con scrypt y tabla `sesiones` que guarda solo el hash del token.
+- Comando `crear-usuario` para crear cuentas desde la consola con la clave oculta.
+- Formulario de ingreso, cierre de sesión y vista de solo lectura para la cooperativa.
+
 ## [1.1.0] - 2026-12-04
 
 ### Added
