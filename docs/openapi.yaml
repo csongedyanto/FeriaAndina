@@ -180,17 +180,31 @@ components:
         email: { type: string, format: email, maxLength: 254 }
         clave: { type: string, minLength: 1, maxLength: 128 }
     Usuario:
+      description: El rol cooperativa tiene un cooperativaId positivo. El rol comprador tiene cooperativaId null.
+      oneOf:
+        - { $ref: '#/components/schemas/UsuarioCooperativa' }
+        - { $ref: '#/components/schemas/UsuarioComprador' }
+      discriminator:
+        propertyName: rol
+        mapping:
+          cooperativa: '#/components/schemas/UsuarioCooperativa'
+          comprador: '#/components/schemas/UsuarioComprador'
+    UsuarioCooperativa:
       type: object
       required: [id, email, rol, cooperativaId]
       properties:
         id: { $ref: '#/components/schemas/EnteroPositivo' }
         email: { type: string, format: email }
-        rol: { type: string, enum: [cooperativa, comprador] }
-        cooperativaId:
-          description: Cooperativa vinculada a la cuenta. Es null para el rol comprador.
-          oneOf:
-            - { $ref: '#/components/schemas/EnteroPositivo' }
-            - { type: 'null' }
+        rol: { type: string, enum: [cooperativa] }
+        cooperativaId: { $ref: '#/components/schemas/EnteroPositivo' }
+    UsuarioComprador:
+      type: object
+      required: [id, email, rol, cooperativaId]
+      properties:
+        id: { $ref: '#/components/schemas/EnteroPositivo' }
+        email: { type: string, format: email }
+        rol: { type: string, enum: [comprador] }
+        cooperativaId: { type: 'null' }
     SesionCreada:
       type: object
       required: [token, expiraEn, usuario]
