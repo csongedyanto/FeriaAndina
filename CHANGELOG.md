@@ -16,6 +16,7 @@ El formato sigue Keep a Changelog y el proyecto usa Semantic Versioning.
 - `PATCH /gestion/productos/{id}` y edición de productos desde la vista de la cooperativa.
 - `POST /gestion/productos/{id}/stock` y acción «Agregar stock» en cada producto de la cooperativa.
 - `DELETE /gestion/productos/{id}` con baja lógica (`api/sql/productos-baja.sql`) y botón «Dar de baja» con confirmación.
+- `GET /gestion/pedidos` y pestaña «Pedidos» en la vista de la cooperativa.
 
 ### Changed
 

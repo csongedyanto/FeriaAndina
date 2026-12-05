@@ -6,7 +6,7 @@
     "build": "tsc",
     "start": "node dist/src/servidor.js",
     "crear-usuario": "npm run build --silent && node dist/src/crear-usuario.js",
-    "test": "npm run build && node --test dist/test/productos.test.js dist/test/pedidos.test.js dist/test/pedidos.stock.test.js dist/test/errores.test.js dist/test/sesiones.test.js dist/test/gestion.test.js dist/test/claves.test.js dist/test/consola.test.js dist/test/migraciones.test.js"
+    "test": "npm run build && node --test dist/test/productos.test.js dist/test/pedidos.test.js dist/test/pedidos.stock.test.js dist/test/errores.test.js dist/test/sesiones.test.js dist/test/gestion.test.js dist/test/gestion.pedidos.test.js dist/test/claves.test.js dist/test/consola.test.js dist/test/migraciones.test.js"
   },
   "dependencies": {
     "express": "^5.3.0",

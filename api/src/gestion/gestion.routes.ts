@@ -14,6 +14,7 @@ import {
   type BaseProductos,
 } from '../productos/productos.servicio.js';
 import { leerCambiosProducto, leerProductoNuevo, leerUnidades } from './producto.validacion.js';
+import { listarPedidosDeCooperativa, type BaseConsultas } from './pedidos.gestion.js';
 import { cooperativaDeSesion, exigirRol, exigirSesion } from '../sesiones/sesiones.routes.js';
 import type { BaseSesiones } from '../sesiones/sesiones.servicio.js';
 
@@ -24,7 +25,11 @@ function leerId(valor: unknown): number | null {
 
 const NO_ENCONTRADO = { error: 'Producto no encontrado' };
 
-export function crearRouterGestion(dbProductos: BaseProductos, dbSesiones: BaseSesiones): Router {
+export function crearRouterGestion(
+  dbProductos: BaseProductos,
+  dbSesiones: BaseSesiones,
+  dbPedidos?: BaseConsultas,
+): Router {
   const router = Router();
 
   router.use(exigirSesion(dbSesiones), exigirRol('cooperativa'));
@@ -122,6 +127,18 @@ export function crearRouterGestion(dbProductos: BaseProductos, dbSesiones: BaseS
     }
     res.status(204).end();
   });
+
+  if (dbPedidos) {
+    router.get('/pedidos', async (req, res) => {
+      const desplazamiento = desplazamientoDePagina(req.query.pagina);
+      if (Number.isNaN(desplazamiento)) {
+        res.status(400).json({ error: 'pagina inválida' });
+        return;
+      }
+
+      res.json(await listarPedidosDeCooperativa(dbPedidos, cooperativaDeSesion(res), desplazamiento));
+    });
+  }
 
   return router;
 }

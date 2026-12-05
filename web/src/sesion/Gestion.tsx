@@ -6,9 +6,32 @@ import estilos from '../catalogo/Catalogo.module.css';
 import { AgregarStock } from './AgregarStock';
 import { AltaProducto } from './AltaProducto';
 import { FormularioProducto } from './FormularioProducto';
+import { PedidosCooperativa } from './PedidosCooperativa';
 import { avisosLimpios, cargarMisProductos, darDeBajaProducto, modificarProducto } from './gestionSlice';
 
+type Vista = 'productos' | 'pedidos';
+
+const VISTAS: Array<[Vista, string]> = [['productos', 'Productos'], ['pedidos', 'Pedidos']];
+
 export function Gestion({ token }: { token: string }) {
+  const [vista, setVista] = useState<Vista>('productos');
+
+  return (
+    <>
+      <nav className={estilos.navegacion} aria-label="Gestión de la cooperativa">
+        {VISTAS.map(([clave, nombre]) => (
+          <button key={clave} type="button" aria-pressed={vista === clave} onClick={() => setVista(clave)}>
+            {nombre}
+          </button>
+        ))}
+      </nav>
+      {vista === 'productos' && <ProductosGestion token={token} />}
+      {vista === 'pedidos' && <PedidosCooperativa token={token} />}
+    </>
+  );
+}
+
+function ProductosGestion({ token }: { token: string }) {
   const dispatch = useAppDispatch();
   const { productos, estado, edicion, baja } = useAppSelector((state) => state.gestion);
   const [pagina, setPagina] = useState(1);
