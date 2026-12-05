@@ -6,6 +6,7 @@ import {
   iniciarSesion,
   LARGO_MAXIMO_CLAVE,
   type BaseSesiones,
+  type Rol,
   type Usuario,
 } from './sesiones.servicio.js';
 
@@ -35,6 +36,23 @@ export function sesionActual(res: Response): SesionAutenticada {
   const sesion: SesionAutenticada | undefined = res.locals.sesion;
   if (!sesion) throw new Error('La ruta necesita exigirSesion');
   return sesion;
+}
+
+export function exigirRol(rol: Rol): RequestHandler {
+  return (_req, res, next) => {
+    if (sesionActual(res).usuario.rol !== rol) {
+      const quienes = rol === 'cooperativa' ? 'las cooperativas' : 'los compradores';
+      res.status(403).json({ error: `Solo ${quienes} pueden usar esta ruta` });
+      return;
+    }
+    next();
+  };
+}
+
+export function cooperativaDeSesion(res: Response): number {
+  const { usuario } = sesionActual(res);
+  if (usuario.rol !== 'cooperativa') throw new Error('La ruta necesita exigirRol(cooperativa)');
+  return usuario.cooperativaId;
 }
 
 function sonCredenciales(valor: unknown): valor is { email: string; clave: string } {

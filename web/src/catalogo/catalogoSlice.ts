@@ -1,7 +1,7 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import type { Producto } from '../types';
 
-function esProducto(valor: unknown): valor is Producto {
+export function esProducto(valor: unknown): valor is Producto {
   return typeof valor === 'object' && valor !== null
     && 'id' in valor && typeof valor.id === 'number'
     && 'nombre' in valor && typeof valor.nombre === 'string'

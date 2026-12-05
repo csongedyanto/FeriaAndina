@@ -11,6 +11,11 @@ El formato sigue Keep a Changelog y el proyecto usa Semantic Versioning.
 - Tabla `usuarios` con claves guardadas con scrypt y tabla `sesiones` que guarda solo el hash del token.
 - Comando `crear-usuario` para crear cuentas desde la consola con la clave oculta.
 - Formulario de ingreso, cierre de sesión y vista de solo lectura para la cooperativa.
+- Rutas `GET /gestion/productos` y `GET /gestion/productos/{id}`, que toman la cooperativa de la sesión y exigen el rol cooperativa.
+
+### Changed
+
+- La vista de la cooperativa usa `/gestion/productos` en lugar de enviar su `cooperativaId` a `/productos`. Si la sesión venció, vuelve al ingreso.
 
 ## [1.1.0] - 2026-12-04
 

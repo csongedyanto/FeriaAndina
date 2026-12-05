@@ -1,5 +1,6 @@
 import express, { type ErrorRequestHandler } from 'express';
 import type { Pool } from 'pg';
+import { crearRouterGestion } from './gestion/gestion.routes.js';
 import { crearRouterPedidos } from './pedidos/pedidos.routes.js';
 import { crearRouterProductos } from './productos/productos.routes.js';
 import type { BaseProductos } from './productos/productos.servicio.js';
@@ -27,6 +28,7 @@ export function crearApp(
 
   if (dbSesiones) {
     app.use(crearRouterSesiones(dbSesiones));
+    app.use('/gestion', crearRouterGestion(db, dbSesiones));
   }
 
   app.use(manejarError);
