@@ -55,6 +55,12 @@ export function cooperativaDeSesion(res: Response): number {
   return usuario.cooperativaId;
 }
 
+export function compradorDeSesion(res: Response): number {
+  const { usuario } = sesionActual(res);
+  if (usuario.rol !== 'comprador') throw new Error('La ruta necesita exigirRol(comprador)');
+  return usuario.id;
+}
+
 function sonCredenciales(valor: unknown): valor is { email: string; clave: string } {
   return typeof valor === 'object' && valor !== null
     && 'email' in valor && typeof valor.email === 'string'

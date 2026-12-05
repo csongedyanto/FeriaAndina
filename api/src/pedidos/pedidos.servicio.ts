@@ -13,7 +13,7 @@ export class ErrorPedido extends Error {
 
 export async function crearPedido(
   db: Pick<Pool, 'connect'>,
-  cooperativaId: number,
+  { cooperativaId, compradorId }: { cooperativaId: number; compradorId: number },
   items: ItemPedido[],
 ): Promise<number> {
   const cantidades = sumarCantidades(items);
@@ -35,8 +35,9 @@ export async function crearPedido(
       id: number;
       cooperativa_id: number;
       stock: number;
+      precio: string;
     }>(
-      `SELECT id, cooperativa_id, stock
+      `SELECT id, cooperativa_id, stock, precio
        FROM productos
        WHERE id = ANY($1::int[]) AND dado_de_baja_en IS NULL
        ORDER BY id
@@ -57,15 +58,18 @@ export async function crearPedido(
     }
 
     const pedido = await cliente.query<{ id: number }>(
-      'INSERT INTO pedidos (cooperativa_id) VALUES ($1) RETURNING id',
-      [cooperativaId],
+      `INSERT INTO pedidos (cooperativa_id, comprador_id, estado)
+       VALUES ($1, $2, 'recibido') RETURNING id`,
+      [cooperativaId, compradorId],
     );
     const { id } = pedido.rows[0];
+    const precios = new Map(productos.rows.map((producto) => [producto.id, producto.precio]));
 
     for (const { productoId, cantidad } of items) {
       await cliente.query(
-        'INSERT INTO items_pedido (pedido_id, producto_id, cantidad) VALUES ($1, $2, $3)',
-        [id, productoId, cantidad],
+        `INSERT INTO items_pedido (pedido_id, producto_id, cantidad, precio_unitario)
+         VALUES ($1, $2, $3, $4)`,
+        [id, productoId, cantidad, precios.get(productoId)],
       );
     }
 

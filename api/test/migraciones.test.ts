@@ -57,6 +57,8 @@ describe('migraciones del Módulo 6', () => {
     await instalarEsquema(db);
 
     assert.ok((await columnas(db, 'productos')).includes('dado_de_baja_en'));
+    assert.ok((await columnas(db, 'pedidos')).includes('comprador_id'));
+    assert.ok((await columnas(db, 'items_pedido')).includes('precio_unitario'));
     await db.query(`
       INSERT INTO cooperativas (id, nombre) VALUES (3, 'Cooperativa tres');
       INSERT INTO productos (cooperativa_id, nombre, precio, stock, categoria)
@@ -91,6 +93,10 @@ describe('migraciones del Módulo 6', () => {
       { pedido_id: 1, producto_id: 1, cantidad: 2 },
       { pedido_id: 1, producto_id: 2, cantidad: 1 },
     ]);
+    const pedidos = await db.query('SELECT comprador_id, estado FROM pedidos');
+    assert.deepEqual(pedidos.rows, [{ comprador_id: null, estado: 'pendiente' }]);
+    const precios = await db.query('SELECT precio_unitario::text AS precio FROM items_pedido ORDER BY id');
+    assert.deepEqual(precios.rows, [{ precio: '3500.00' }, { precio: '2800.00' }]);
     await request(crearApp(db)).get('/productos?cooperativaId=3').expect(200).expect((respuesta) => {
       assert.deepEqual(respuesta.body.map((producto: { nombre: string }) => producto.nombre), ['Cayote', 'Miel']);
     });

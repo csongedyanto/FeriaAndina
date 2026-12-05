@@ -6,7 +6,7 @@ import type { Pool } from 'pg';
 export const SQL_BASE = ['productos.sql', 'pedidos.sql', 'usuarios.sql'];
 
 /** Migraciones del Módulo 6, en el orden en que se aplican después de SQL_BASE. */
-export const MIGRACIONES = ['productos-baja.sql'];
+export const MIGRACIONES = ['productos-baja.sql', 'pedidos-comprador.sql'];
 
 export async function leerSql(archivo: string) {
   return readFile(join(__dirname, '..', '..', 'sql', archivo), 'utf8');

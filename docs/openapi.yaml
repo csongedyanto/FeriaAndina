@@ -37,8 +37,15 @@ paths:
 
   /pedidos:
     post:
-      summary: Crea un pedido en estado pendiente y descuenta stock
-      description: Si un producto aparece más de una vez, se suman sus cantidades antes de comprobar el stock.
+      summary: Confirma un pedido del comprador de la sesión y descuenta stock
+      description: >-
+        Solo el rol comprador puede confirmar pedidos. El comprador sale de la sesión: si el body trae
+        compradorId, se ignora. El pedido queda en estado recibido y cada ítem guarda el precio unitario
+        del producto en el momento de la compra. Si un producto aparece más de una vez, se suman sus
+        cantidades antes de comprobar el stock. Si no alcanza el stock, no se crea el pedido ni se
+        descuenta nada.
+      security:
+        - sesion: []
       requestBody:
         required: true
         content:
@@ -82,10 +89,18 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
-          description: Stock insuficiente.
+          description: Stock insuficiente. No se crea el pedido ni cambia el stock.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403':
+          description: La sesión es de una cooperativa.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: Solo los compradores pueden usar esta ruta
         '500': { $ref: '#/components/responses/ErrorInterno' }
 
   /gestion/productos:
