@@ -89,3 +89,29 @@ for (const ruta of rutasDeGestion) {
     assert.equal(registro.mock.callCount(), 1);
   });
 }
+
+test('POST /gestion/productos responde 500 genérico si falla el INSERT', async (t) => {
+  const registro = t.mock.method(console, 'error', () => {});
+  const fila = { id: 1, email: 'coop@example.com', rol: 'cooperativa', cooperativa_id: 3 };
+  const app = crearApp(
+    {
+      async query() {
+        throw new Error('Detalle interno ficticio');
+      },
+    },
+    undefined,
+    {
+      async query<Fila extends object>() {
+        return { rows: [fila] as unknown as Fila[] };
+      },
+    },
+  );
+
+  const respuesta = await request(app).post('/gestion/productos')
+    .set('Authorization', `Bearer ${'a'.repeat(43)}`)
+    .send({ nombre: 'Yerba', precio: 100, stock: 1, categoria: 'Alimentos' })
+    .expect(500, { error: 'Error interno del servidor' });
+
+  assert.ok(!JSON.stringify(respuesta.body).includes('Detalle interno'));
+  assert.equal(registro.mock.callCount(), 1);
+});

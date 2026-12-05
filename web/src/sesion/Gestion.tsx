@@ -2,21 +2,24 @@ import { useEffect, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../hooks';
 import { TarjetaProducto } from '../catalogo/TarjetaProducto';
 import estilos from '../catalogo/Catalogo.module.css';
+import { AltaProducto } from './AltaProducto';
 import { cargarMisProductos } from './gestionSlice';
 
 export function Gestion({ token }: { token: string }) {
   const dispatch = useAppDispatch();
   const { productos, estado } = useAppSelector((state) => state.gestion);
   const [pagina, setPagina] = useState(1);
+  const [recarga, setRecarga] = useState(0);
 
   useEffect(() => {
     const solicitud = dispatch(cargarMisProductos({ token, pagina }));
     return () => solicitud.abort();
-  }, [dispatch, token, pagina]);
+  }, [dispatch, token, pagina, recarga]);
 
   return (
     <section aria-label="Productos de tu cooperativa">
-      <p>Vista de solo lectura de los productos de tu cooperativa.</p>
+      <AltaProducto token={token} alPublicar={() => setRecarga((actual) => actual + 1)} />
+      <h2>Productos publicados</h2>
       {(estado === 'inicial' || estado === 'cargando') && <p role="status">Cargando productos…</p>}
       {estado === 'error' && <p role="alert">No pudimos cargar los productos de tu cooperativa.</p>}
       {estado === 'listo' && (

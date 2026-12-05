@@ -118,6 +118,44 @@ paths:
         '403': { $ref: '#/components/responses/SinPermiso' }
         '500': { $ref: '#/components/responses/ErrorInterno' }
 
+    post:
+      summary: Publica un producto en la cooperativa de la sesión
+      description: >-
+        La cooperativa sale del usuario de la sesión. Si el body o la query traen cooperativaId, se ignora.
+        Con datos inválidos no guarda nada.
+      security:
+        - sesion: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductoNuevo' }
+            example:
+              nombre: Yerba agroecológica
+              precio: 4200.5
+              stock: 10
+              categoria: Alimentos
+      responses:
+        '201':
+          description: Producto creado.
+          headers:
+            Location:
+              description: Ruta de gestión del producto creado.
+              schema: { type: string, example: /gestion/productos/4 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Producto' }
+        '400':
+          description: Nombre o categoría vacíos, o precio o stock fuera de los límites de la tabla.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: El stock debe ser un número entero entre 0 y 2147483647
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
   /gestion/productos/{id}:
     get:
       summary: Devuelve un producto de la cooperativa de la sesión
@@ -274,6 +312,15 @@ components:
         token: { type: string }
         expiraEn: { type: string, format: date-time }
         usuario: { $ref: '#/components/schemas/Usuario' }
+    ProductoNuevo:
+      type: object
+      description: Otros campos, como cooperativaId, se ignoran. El nombre y la categoría se guardan sin espacios al inicio ni al final.
+      required: [nombre, precio, stock, categoria]
+      properties:
+        nombre: { type: string, minLength: 1, pattern: '\S' }
+        precio: { type: number, minimum: 0, maximum: 9999999999.99, multipleOf: 0.01 }
+        stock: { type: integer, minimum: 0, maximum: 2147483647 }
+        categoria: { type: string, minLength: 1, pattern: '\S' }
     Error:
       type: object
       required: [error]

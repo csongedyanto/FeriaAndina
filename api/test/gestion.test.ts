@@ -207,3 +207,116 @@ describe('rutas públicas sin cambios', () => {
       .expect(201, { id: 1 });
   });
 });
+
+async function contarProductos(): Promise<number> {
+  const { rows } = await db.query<{ total: number }>('SELECT count(*)::int AS total FROM productos');
+  return rows[0].total;
+}
+
+const yerba = { nombre: 'Yerba agroecológica', precio: 4200.5, stock: 10, categoria: 'Alimentos' };
+
+function publicar(cuerpo: unknown, token?: string) {
+  const solicitud = request(app).post('/gestion/productos');
+  return (token ? solicitud.set('Authorization', `Bearer ${token}`) : solicitud).send(cuerpo as object);
+}
+
+describe('POST /gestion/productos', () => {
+  test('responde 401 sin sesión y no guarda nada', async () => {
+    await publicar(yerba).expect('WWW-Authenticate', 'Bearer').expect(401, NO_AUTENTICADO);
+    await publicar(yerba, randomBytes(32).toString('base64url')).expect(401, NO_AUTENTICADO);
+    assert.equal(await contarProductos(), 3);
+  });
+
+  test('responde 401 con una sesión vencida y no guarda nada', async () => {
+    const token = await tokenDe('coop3@example.com');
+    await db.query("UPDATE sesiones SET expira_en = now() - interval '1 second'");
+
+    await publicar(yerba, token).expect(401, NO_AUTENTICADO);
+    assert.equal(await contarProductos(), 3);
+  });
+
+  test('responde 403 al comprador y no guarda nada', async () => {
+    await publicar({ ...yerba, cooperativaId: 3 }, await tokenDe('comprador@example.com'))
+      .expect(403, SIN_PERMISO);
+    assert.equal(await contarProductos(), 3);
+  });
+
+  test('publica en la cooperativa de la sesión e ignora el cooperativaId del body', async () => {
+    const token3 = await tokenDe('coop3@example.com');
+
+    const respuesta = await publicar({ ...yerba, cooperativaId: 4 }, token3)
+      .expect('Location', '/gestion/productos/4')
+      .expect(201);
+
+    const creado = { id: 4, ...yerba };
+    assert.deepEqual(respuesta.body, creado);
+    const { rows } = await db.query<{ cooperativa_id: number }>('SELECT cooperativa_id FROM productos WHERE id = 4');
+    assert.deepEqual(rows, [{ cooperativa_id: 3 }]);
+
+    await pedir('/gestion/productos', token3).expect(200, [cayote, miel, creado]);
+    await request(app).get('/productos?cooperativaId=3').expect(200, [cayote, miel, creado]);
+    await pedir('/gestion/productos/4', token3).expect(200, creado);
+
+    const token4 = await tokenDe('coop4@example.com');
+    await pedir('/gestion/productos', token4).expect(200, [poncho]);
+    await request(app).get('/productos?cooperativaId=4').expect(200, [poncho]);
+    await pedir('/gestion/productos/4', token4).expect(404, NO_ENCONTRADO);
+  });
+
+  test('ignora también el cooperativaId en la query', async () => {
+    await publicar(yerba, await tokenDe('coop4@example.com'))
+      .query({ cooperativaId: 3 })
+      .expect(201);
+    const { rows } = await db.query<{ cooperativa_id: number }>('SELECT cooperativa_id FROM productos WHERE id = 4');
+    assert.deepEqual(rows, [{ cooperativa_id: 4 }]);
+  });
+
+  test('quita los espacios del nombre y la categoría y acepta los límites de la tabla', async () => {
+    const token = await tokenDe('coop3@example.com');
+
+    await publicar({ nombre: '  Quinoa  ', precio: 0, stock: 0, categoria: ' Granos ' }, token)
+      .expect(201, { id: 4, nombre: 'Quinoa', precio: 0, stock: 0, categoria: 'Granos' });
+    await publicar({ nombre: 'Telar', precio: 9_999_999_999.99, stock: 2_147_483_647, categoria: 'Textil' }, token)
+      .expect(201, { id: 5, nombre: 'Telar', precio: 9_999_999_999.99, stock: 2_147_483_647, categoria: 'Textil' });
+  });
+
+  test('guarda exactos los centavos de un precio cercano al máximo', async () => {
+    const token = await tokenDe('coop3@example.com');
+
+    await publicar({ ...yerba, precio: 9_999_999_999.03 }, token)
+      .expect(201, { id: 4, ...yerba, precio: 9_999_999_999.03 });
+    const { rows } = await db.query<{ precio: string }>('SELECT precio::text AS precio FROM productos WHERE id = 4');
+    assert.deepEqual(rows, [{ precio: '9999999999.03' }]);
+  });
+
+  const invalidos: Array<[string, unknown, string]> = [
+    ['sin body', undefined, 'Los datos del producto son inválidos'],
+    ['un arreglo', [yerba], 'Los datos del producto son inválidos'],
+    ['sin nombre', { ...yerba, nombre: undefined }, 'El nombre es obligatorio'],
+    ['nombre vacío', { ...yerba, nombre: '' }, 'El nombre es obligatorio'],
+    ['nombre con solo espacios', { ...yerba, nombre: '   ' }, 'El nombre es obligatorio'],
+    ['nombre que no es texto', { ...yerba, nombre: 7 }, 'El nombre es obligatorio'],
+    ['precio negativo', { ...yerba, precio: -1 }, 'El precio debe ser un número entre 0 y 9999999999.99 con hasta 2 decimales'],
+    ['precio como texto', { ...yerba, precio: '100' }, 'El precio debe ser un número entre 0 y 9999999999.99 con hasta 2 decimales'],
+    ['precio con 3 decimales', { ...yerba, precio: 1.234 }, 'El precio debe ser un número entre 0 y 9999999999.99 con hasta 2 decimales'],
+    ['precio con 9 decimales', { ...yerba, precio: 0.000000001 }, 'El precio debe ser un número entre 0 y 9999999999.99 con hasta 2 decimales'],
+    ['precio mayor que numeric(12,2)', { ...yerba, precio: 10_000_000_000 }, 'El precio debe ser un número entre 0 y 9999999999.99 con hasta 2 decimales'],
+    ['precio nulo', { ...yerba, precio: null }, 'El precio debe ser un número entre 0 y 9999999999.99 con hasta 2 decimales'],
+    ['stock negativo', { ...yerba, stock: -1 }, 'El stock debe ser un número entero entre 0 y 2147483647'],
+    ['stock no entero', { ...yerba, stock: 1.5 }, 'El stock debe ser un número entero entre 0 y 2147483647'],
+    ['stock como texto', { ...yerba, stock: '3' }, 'El stock debe ser un número entero entre 0 y 2147483647'],
+    ['stock mayor que integer', { ...yerba, stock: 2_147_483_648 }, 'El stock debe ser un número entero entre 0 y 2147483647'],
+    ['categoría vacía', { ...yerba, categoria: ' ' }, 'La categoría es obligatoria'],
+    ['sin categoría', { ...yerba, categoria: undefined }, 'La categoría es obligatoria'],
+  ];
+
+  for (const [caso, cuerpo, error] of invalidos) {
+    test(`responde 400 y no guarda nada con ${caso}`, async () => {
+      const token = await tokenDe('coop3@example.com');
+      const solicitud = request(app).post('/gestion/productos').set('Authorization', `Bearer ${token}`);
+
+      await (cuerpo === undefined ? solicitud : solicitud.send(cuerpo as object)).expect(400, { error });
+      assert.equal(await contarProductos(), 3);
+    });
+  }
+});

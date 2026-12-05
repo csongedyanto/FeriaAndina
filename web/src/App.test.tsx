@@ -17,7 +17,7 @@ const cooperativa: Usuario = { id: 1, email: 'coop@example.com', rol: 'cooperati
 const comprador: Usuario = { id: 2, email: 'compra@example.com', rol: 'comprador', cooperativaId: null };
 const miel: Producto = { id: 5, nombre: 'Miel de los Valles', precio: 3500, stock: 2, categoria: 'Alimentos' };
 
-type Respuestas = Partial<Record<string, () => Response>>;
+type Respuestas = Partial<Record<string, () => Response | Promise<Response>>>;
 
 function simularApi(respuestas: Respuestas) {
   const api = vi.fn(async (url: string, opciones?: RequestInit) => {
@@ -184,5 +184,114 @@ describe('Ingreso', () => {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${TOKEN}` },
     });
+  });
+});
+
+describe('Alta de productos', () => {
+  const yerba: Producto = { id: 9, nombre: 'Yerba agroecológica', precio: 4200.5, stock: 10, categoria: 'Alimentos' };
+
+  function iniciarComoCooperativa(respuestas: Respuestas) {
+    sessionStorage.setItem(CLAVE_TOKEN, TOKEN);
+    const api = simularApi({
+      'GET /api/sesiones/actual': () => Response.json({ usuario: cooperativa }),
+      ...respuestas,
+    });
+    renderizarApp();
+    return api;
+  }
+
+  async function completarAlta() {
+    fireEvent.change(await screen.findByLabelText('Nombre'), { target: { value: yerba.nombre } });
+    fireEvent.change(screen.getByLabelText('Precio'), { target: { value: '4200.5' } });
+    fireEvent.change(screen.getByLabelText('Stock'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('Categoría'), { target: { value: yerba.categoria } });
+  }
+
+  function llamadasA(api: ReturnType<typeof simularApi>, metodo: string, url: string) {
+    return api.mock.calls.filter(([destino, opciones]) => (opciones?.method ?? 'GET') === metodo && destino === url);
+  }
+
+  it('publica con el token, sin cooperativaId, avisa y actualiza el listado', async () => {
+    let publicado = false;
+    const api = iniciarComoCooperativa({
+      'GET /api/gestion/productos': () => Response.json(publicado ? [miel, yerba] : [miel]),
+      'POST /api/gestion/productos': () => {
+        publicado = true;
+        return Response.json(yerba, { status: 201 });
+      },
+    });
+    expect(await screen.findByRole('heading', { name: miel.nombre })).toBeTruthy();
+
+    await completarAlta();
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar' }));
+
+    expect(await screen.findByText('Se publicó «Yerba agroecológica».')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: yerba.nombre })).toBeTruthy();
+    expect(llamadasA(api, 'POST', '/api/gestion/productos')).toEqual([[
+      '/api/gestion/productos',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` },
+        body: JSON.stringify({ nombre: yerba.nombre, precio: 4200.5, stock: 10, categoria: yerba.categoria }),
+      },
+    ]]);
+    expect(llamadasA(api, 'GET', '/api/gestion/productos')).toHaveLength(2);
+    expect((screen.getByLabelText('Nombre') as HTMLInputElement).value).toBe('');
+  });
+
+  it('muestra el error de la API, conserva los datos y no recarga el listado', async () => {
+    const api = iniciarComoCooperativa({
+      'GET /api/gestion/productos': () => Response.json([]),
+      'POST /api/gestion/productos': () => Response.json(
+        { error: 'El stock debe ser un número entero entre 0 y 2147483647' },
+        { status: 400 },
+      ),
+    });
+
+    await completarAlta();
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar' }));
+
+    expect((await screen.findByRole('alert')).textContent)
+      .toBe('El stock debe ser un número entero entre 0 y 2147483647');
+    expect((screen.getByLabelText('Nombre') as HTMLInputElement).value).toBe(yerba.nombre);
+    expect(llamadasA(api, 'GET', '/api/gestion/productos')).toHaveLength(1);
+  });
+
+  it('con doble clic envía una sola solicitud mientras la primera está en curso', async () => {
+    let responder: (respuesta: Response) => void = () => {};
+    const api = iniciarComoCooperativa({
+      'GET /api/gestion/productos': () => Response.json([]),
+      'POST /api/gestion/productos': () => new Promise<Response>((resolver) => {
+        responder = resolver;
+      }),
+    });
+    await completarAlta();
+
+    const boton = screen.getByRole('button', { name: 'Publicar' });
+    fireEvent.click(boton);
+    fireEvent.click(boton);
+
+    const ocupado = await screen.findByRole('button', { name: 'Publicando…' });
+    expect((ocupado as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.submit(ocupado.closest('form') as HTMLFormElement);
+    expect(llamadasA(api, 'POST', '/api/gestion/productos')).toHaveLength(1);
+
+    responder(Response.json(yerba, { status: 201 }));
+    expect(await screen.findByText('Se publicó «Yerba agroecológica».')).toBeTruthy();
+    expect(llamadasA(api, 'POST', '/api/gestion/productos')).toHaveLength(1);
+  });
+
+  it('si la sesión venció al publicar, vuelve al ingreso', async () => {
+    iniciarComoCooperativa({
+      'GET /api/gestion/productos': () => Response.json([]),
+      'POST /api/gestion/productos': () => Response.json({ error: 'Sesión ausente, inválida o vencida' }, { status: 401 }),
+    });
+    await completarAlta();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar' }));
+
+    expect(await screen.findByRole('heading', { name: 'Ingresar' })).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('Tu sesión venció. Ingresá de nuevo.');
+    expect(sessionStorage.getItem(CLAVE_TOKEN)).toBeNull();
   });
 });
