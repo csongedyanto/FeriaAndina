@@ -260,3 +260,77 @@ describe('PATCH /gestion/pedidos/{id}', () => {
     assert.deepEqual(respuestas.map((respuesta) => respuesta.status).sort(), [200, 409]);
   });
 });
+
+async function entregar(id: number, fecha: string) {
+  await db.query(`UPDATE pedidos SET estado = 'entregado', entregado_en = $2 WHERE id = $1`, [id, fecha]);
+}
+
+describe('GET /gestion/ventas', () => {
+  test('responde 401 sin sesión y 403 al comprador', async () => {
+    await pedir('/gestion/ventas?mes=2026-12').expect(401, NO_AUTENTICADO);
+    await pedir('/gestion/ventas?mes=2026-12', await tokenDe('uno@example.com')).expect(403, SIN_PERMISO);
+  });
+
+  test('suma solo los entregados del mes por producto, con el precio de la compra', async () => {
+    const primero = await comprar('uno@example.com', 3, [[1, 2], [2, 1]]);
+    const segundo = await comprar('dos@example.com', 3, [[2, 2]]);
+    await comprar('uno@example.com', 3, [[1, 5]]);
+    const preparado = await comprar('dos@example.com', 3, [[1, 1]]);
+    await entregar(primero, '2026-12-10T15:00:00Z');
+    await entregar(segundo, '2026-12-20T15:00:00Z');
+    await db.query(`UPDATE pedidos SET estado = 'preparado' WHERE id = $1`, [preparado]);
+    await db.query('UPDATE productos SET precio = 1 WHERE cooperativa_id = 3');
+
+    await pedir('/gestion/ventas?mes=2026-12', await tokenDe('coop3@example.com')).expect(200, {
+      mes: '2026-12',
+      ventas: [
+        { productoId: 1, nombre: 'Dulce de cayote', unidades: 2, importe: 5600 },
+        { productoId: 2, nombre: 'Miel de los Valles', unidades: 3, importe: 10501.5 },
+      ],
+      total: 16101.5,
+      mensaje: null,
+    });
+  });
+
+  test('usa el mes de entrega en hora de Argentina', async () => {
+    const finDeNoviembre = await comprar('uno@example.com', 3, [[1, 1]]);
+    const inicioDeDiciembre = await comprar('uno@example.com', 3, [[2, 1]]);
+    await entregar(finDeNoviembre, '2026-12-01T02:59:59Z');
+    await entregar(inicioDeDiciembre, '2026-12-01T03:00:00Z');
+    const token = await tokenDe('coop3@example.com');
+
+    const noviembre = await pedir('/gestion/ventas?mes=2026-11', token).expect(200);
+    const diciembre = await pedir('/gestion/ventas?mes=2026-12', token).expect(200);
+
+    assert.deepEqual(noviembre.body.ventas.map((venta: { productoId: number }) => venta.productoId), [1]);
+    assert.deepEqual(diciembre.body.ventas.map((venta: { productoId: number }) => venta.productoId), [2]);
+  });
+
+  test('cada cooperativa ve solo sus ventas e ignora cooperativaId en la query', async () => {
+    await entregar(await comprar('uno@example.com', 4, [[3, 1]]), '2026-12-10T15:00:00Z');
+    await entregar(await comprar('uno@example.com', 3, [[1, 1]]), '2026-12-10T15:00:00Z');
+
+    const tres = await pedir('/gestion/ventas?mes=2026-12&cooperativaId=4', await tokenDe('coop3@example.com')).expect(200);
+    const cuatro = await pedir('/gestion/ventas?mes=2026-12', await tokenDe('coop4@example.com')).expect(200);
+
+    assert.deepEqual(tres.body.ventas, [{ productoId: 1, nombre: 'Dulce de cayote', unidades: 1, importe: 2800 }]);
+    assert.deepEqual(cuatro.body.ventas, [{ productoId: 3, nombre: 'Poncho', unidades: 1, importe: 45000 }]);
+  });
+
+  test('un mes sin ventas devuelve la lista vacía con un mensaje', async () => {
+    await comprar('uno@example.com', 3, [[1, 1]]);
+    await pedir('/gestion/ventas?mes=2026-10', await tokenDe('coop3@example.com')).expect(200, {
+      mes: '2026-10',
+      ventas: [],
+      total: 0,
+      mensaje: 'No hubo ventas en este mes.',
+    });
+  });
+
+  for (const consulta of ['', '?mes=2026-13', '?mes=2026-1', '?mes=diciembre', '?mes=2026-12-01']) {
+    test(`responde 400 con ${consulta || 'sin mes'}`, async () => {
+      await pedir(`/gestion/ventas${consulta}`, await tokenDe('coop3@example.com'))
+        .expect(400, { error: 'El mes debe tener el formato AAAA-MM' });
+    });
+  }
+});

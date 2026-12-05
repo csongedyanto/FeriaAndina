@@ -27,3 +27,7 @@ export type PedidoCooperativa = {
   total: number;
   items: ItemPedidoCooperativa[];
 };
+
+export type VentaProducto = { productoId: number; nombre: string; unidades: number; importe: number };
+
+export type VentasMes = { mes: string; ventas: VentaProducto[]; total: number; mensaje: string | null };

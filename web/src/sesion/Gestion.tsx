@@ -7,11 +7,12 @@ import { AgregarStock } from './AgregarStock';
 import { AltaProducto } from './AltaProducto';
 import { FormularioProducto } from './FormularioProducto';
 import { PedidosCooperativa } from './PedidosCooperativa';
+import { VentasCooperativa } from './VentasCooperativa';
 import { avisosLimpios, cargarMisProductos, darDeBajaProducto, modificarProducto } from './gestionSlice';
 
-type Vista = 'productos' | 'pedidos';
+type Vista = 'productos' | 'pedidos' | 'ventas';
 
-const VISTAS: Array<[Vista, string]> = [['productos', 'Productos'], ['pedidos', 'Pedidos']];
+const VISTAS: Array<[Vista, string]> = [['productos', 'Productos'], ['pedidos', 'Pedidos'], ['ventas', 'Ventas']];
 
 export function Gestion({ token }: { token: string }) {
   const [vista, setVista] = useState<Vista>('productos');
@@ -27,6 +28,7 @@ export function Gestion({ token }: { token: string }) {
       </nav>
       {vista === 'productos' && <ProductosGestion token={token} />}
       {vista === 'pedidos' && <PedidosCooperativa token={token} />}
+      {vista === 'ventas' && <VentasCooperativa token={token} />}
     </>
   );
 }
