@@ -1,0 +1,654 @@
+openapi: 3.1.0
+info:
+  title: Feria Andina API
+  version: 1.1.0
+
+servers:
+  - url: http://127.0.0.1:3000
+
+paths:
+  /productos:
+    get:
+      summary: Lista productos de una cooperativa
+      description: Devuelve hasta 20 productos activos por página, ordenados por nombre e ID. Los productos dados de baja no aparecen.
+      parameters:
+        - name: cooperativaId
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/EnteroPositivo' }
+        - name: pagina
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        '200':
+          description: Lista de productos. Puede estar vacía.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 20
+                items: { $ref: '#/components/schemas/Producto' }
+        '400':
+          description: Cooperativa o página inválida.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
+  /pedidos:
+    post:
+      summary: Confirma un pedido del comprador de la sesión y descuenta stock
+      description: >-
+        Solo el rol comprador puede confirmar pedidos. El comprador sale de la sesión: si el body trae
+        compradorId, se ignora. El pedido queda en estado recibido y cada ítem guarda el precio unitario
+        del producto en el momento de la compra. Si un producto aparece más de una vez, se suman sus
+        cantidades antes de comprobar el stock. Si no alcanza el stock, no se crea el pedido ni se
+        descuenta nada.
+      security:
+        - sesion: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cooperativaId, items]
+              properties:
+                cooperativaId: { $ref: '#/components/schemas/EnteroPositivo' }
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [productoId, cantidad]
+                    properties:
+                      productoId: { $ref: '#/components/schemas/EnteroPositivo' }
+                      cantidad: { $ref: '#/components/schemas/EnteroPositivo' }
+            example:
+              cooperativaId: 3
+              items:
+                - { productoId: 1, cantidad: 1 }
+      responses:
+        '201':
+          description: Pedido creado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { $ref: '#/components/schemas/EnteroPositivo' }
+        '400':
+          description: Datos inválidos, pedido vacío o producto de otra cooperativa.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: La cooperativa o un producto no existe, o el producto fue dado de baja.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: Stock insuficiente. No se crea el pedido ni cambia el stock.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403':
+          description: La sesión es de una cooperativa.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: Solo los compradores pueden usar esta ruta
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
+  /gestion/productos:
+    get:
+      summary: Lista los productos de la cooperativa de la sesión
+      description: >-
+        La cooperativa sale del usuario de la sesión. Si la query trae cooperativaId, se ignora.
+        Devuelve hasta 20 productos por página, ordenados por nombre e ID.
+      security:
+        - sesion: []
+      parameters:
+        - name: pagina
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        '200':
+          description: Productos de la cooperativa. Puede estar vacía.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 20
+                items: { $ref: '#/components/schemas/Producto' }
+        '400':
+          description: Página inválida.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
+    post:
+      summary: Publica un producto en la cooperativa de la sesión
+      description: >-
+        La cooperativa sale del usuario de la sesión. Si el body o la query traen cooperativaId, se ignora.
+        Con datos inválidos no guarda nada.
+      security:
+        - sesion: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductoNuevo' }
+            example:
+              nombre: Yerba agroecológica
+              precio: 4200.5
+              stock: 10
+              categoria: Alimentos
+      responses:
+        '201':
+          description: Producto creado.
+          headers:
+            Location:
+              description: Ruta de gestión del producto creado.
+              schema: { type: string, example: /gestion/productos/4 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Producto' }
+        '400':
+          description: Nombre o categoría vacíos, o precio o stock fuera de los límites de la tabla.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: El stock debe ser un número entero entre 0 y 2147483647
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
+  /gestion/productos/{id}:
+    get:
+      summary: Devuelve un producto de la cooperativa de la sesión
+      description: >-
+        Busca el producto por ID y por la cooperativa de la sesión en la misma consulta.
+        Un producto de otra cooperativa responde igual que uno inexistente.
+      security:
+        - sesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdProducto'
+      responses:
+        '200':
+          description: Producto de la cooperativa.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Producto' }
+        '400':
+          description: ID inválido.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
+    patch:
+      summary: Modifica un producto de la cooperativa de la sesión
+      description: >-
+        Cambia solo los campos enviados: nombre, precio, stock o categoría. El stock enviado reemplaza al actual.
+        Si el body trae cooperativaId u otros campos, se ignoran. Un producto de otra cooperativa responde
+        igual que uno inexistente. Con datos inválidos, con un producto ajeno o inexistente no cambia nada.
+      security:
+        - sesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdProducto'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CambiosProducto' }
+            example:
+              precio: 3900
+              stock: 12
+      responses:
+        '200':
+          description: Producto con los valores nuevos.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Producto' }
+        '400':
+          description: ID inválido, ningún campo para cambiar o un campo fuera de los límites de la tabla.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: El stock debe ser un número entero entre 0 y 2147483647
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
+    delete:
+      summary: Da de baja un producto de la cooperativa de la sesión
+      description: >-
+        La baja es lógica: el producto deja de aparecer en el catálogo y en la gestión, y no puede entrar en
+        pedidos nuevos. Los pedidos anteriores conservan sus ítems. Un producto ajeno, inexistente o ya dado
+        de baja responde 404 sin cambios.
+      security:
+        - sesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdProducto'
+      responses:
+        '204':
+          description: Producto dado de baja.
+        '400':
+          description: ID inválido.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
+  /gestion/productos/{id}/stock:
+    post:
+      summary: Suma unidades al stock de un producto de la cooperativa de la sesión
+      description: >-
+        Suma las unidades al stock guardado en una sola operación de la base (stock = stock + unidades), así no
+        se pierden ventas ni otras altas simultáneas. Si el body trae cooperativaId, se ignora. Un producto de otra
+        cooperativa, inexistente o dado de baja responde 404. Con datos inválidos no cambia nada.
+      security:
+        - sesion: []
+      parameters:
+        - $ref: '#/components/parameters/IdProducto'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [unidades]
+              properties:
+                unidades: { type: integer, minimum: 1, maximum: 2147483647 }
+            example:
+              unidades: 3
+      responses:
+        '200':
+          description: Producto con el stock actualizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Producto' }
+        '400':
+          description: ID inválido, unidades que no son un entero positivo o un stock resultante mayor a 2147483647.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: Las unidades deben ser un número entero mayor a 0
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404': { $ref: '#/components/responses/NoEncontrado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
+  /gestion/pedidos:
+    get:
+      summary: Lista los pedidos de la cooperativa de la sesión
+      description: >-
+        La cooperativa sale de la sesión: si la query trae cooperativaId, se ignora. Devuelve hasta 20 pedidos
+        por página, del más nuevo al más antiguo, con sus ítems, cantidades, precio unitario de la compra y estado.
+        Los ítems de productos dados de baja se conservan.
+      security:
+        - sesion: []
+      parameters:
+        - name: pagina
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        '200':
+          description: Pedidos de la cooperativa. Puede estar vacía.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 20
+                items: { $ref: '#/components/schemas/PedidoCooperativa' }
+        '400':
+          description: Página inválida.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
+  /gestion/pedidos/{id}:
+    patch:
+      summary: Avanza el estado de un pedido de la cooperativa de la sesión
+      description: >-
+        Solo se permiten recibido → preparado y preparado → entregado. Al pasar a entregado se guarda la fecha
+        de entrega. Saltar un estado, retroceder o repetir el estado actual responde 409 sin cambios. Un pedido
+        de otra cooperativa responde igual que uno inexistente.
+      security:
+        - sesion: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/EnteroPositivo' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado: { type: string, enum: [preparado, entregado] }
+            example:
+              estado: preparado
+      responses:
+        '200':
+          description: Pedido con el estado nuevo.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PedidoCooperativa' }
+        '400':
+          description: ID o estado inválido.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '404':
+          description: El pedido no existe o pertenece a otra cooperativa. El cuerpo es el mismo en los dos casos.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: Pedido no encontrado
+        '409':
+          description: La transición no está permitida desde el estado actual. No cambia nada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: El pedido está recibido y no puede pasar a entregado
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
+  /gestion/ventas:
+    get:
+      summary: Ventas de la cooperativa de la sesión por producto en un mes
+      description: >-
+        Suma solo los pedidos entregados de la cooperativa de la sesión cuyo mes de entrega, en hora de
+        America/Argentina/Buenos_Aires, coincide con el mes pedido. El importe usa el precio unitario guardado
+        en cada ítem al confirmar la compra. Los pedidos recibidos o preparados no suman. Si la query trae
+        cooperativaId, se ignora.
+      security:
+        - sesion: []
+      parameters:
+        - name: mes
+          in: query
+          required: true
+          description: Mes de entrega con formato AAAA-MM.
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+          example: 2026-12
+      responses:
+        '200':
+          description: Ventas del mes. Si no hubo ventas, ventas es una lista vacía y mensaje lo explica.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VentasMes' }
+              example:
+                mes: 2026-12
+                ventas:
+                  - { productoId: 2, nombre: Miel de los Valles, unidades: 3, importe: 10501.5 }
+                total: 10501.5
+                mensaje: null
+        '400':
+          description: Falta el mes o no tiene el formato AAAA-MM.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/SinPermiso' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
+  /sesiones:
+    post:
+      summary: Inicia sesión con email y clave
+      security: []
+      description: >-
+        Crea una sesión que vence 8 horas después en el servidor. El rol y el
+        cooperativaId de la respuesta salen del usuario guardado, no de la solicitud.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credenciales' }
+            example:
+              email: cooperativa@example.com
+              clave: clave-de-ejemplo
+      responses:
+        '201':
+          description: Sesión creada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SesionCreada' }
+        '400':
+          description: Faltan el email o la clave, o tienen un formato inválido.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401':
+          description: >-
+            Email o clave incorrectos. La respuesta es la misma si el email no existe
+            o si la clave no coincide.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error: Email o clave incorrectos
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
+  /sesiones/actual:
+    get:
+      summary: Devuelve el usuario de la sesión actual
+      security:
+        - sesion: []
+      responses:
+        '200':
+          description: Sesión vigente.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [usuario]
+                properties:
+                  usuario: { $ref: '#/components/schemas/Usuario' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+    delete:
+      summary: Cierra la sesión actual
+      description: Después de cerrarla, el mismo token recibe 401.
+      security:
+        - sesion: []
+      responses:
+        '204':
+          description: Sesión cerrada.
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '500': { $ref: '#/components/responses/ErrorInterno' }
+
+components:
+  securitySchemes:
+    sesion:
+      type: http
+      scheme: bearer
+      description: 'Token que devuelve POST /sesiones. Se envía en el header Authorization: Bearer <token>.'
+  parameters:
+    IdProducto:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/EnteroPositivo' }
+  schemas:
+    EnteroPositivo:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+    Producto:
+      type: object
+      required: [id, nombre, precio, stock, categoria]
+      properties:
+        id: { $ref: '#/components/schemas/EnteroPositivo' }
+        nombre: { type: string }
+        precio: { type: number, minimum: 0 }
+        stock: { type: integer, minimum: 0 }
+        categoria: { type: string }
+    Credenciales:
+      type: object
+      required: [email, clave]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        clave: { type: string, minLength: 1, maxLength: 128 }
+    Usuario:
+      description: El rol cooperativa tiene un cooperativaId positivo. El rol comprador tiene cooperativaId null.
+      oneOf:
+        - { $ref: '#/components/schemas/UsuarioCooperativa' }
+        - { $ref: '#/components/schemas/UsuarioComprador' }
+      discriminator:
+        propertyName: rol
+        mapping:
+          cooperativa: '#/components/schemas/UsuarioCooperativa'
+          comprador: '#/components/schemas/UsuarioComprador'
+    UsuarioCooperativa:
+      type: object
+      required: [id, email, rol, cooperativaId]
+      properties:
+        id: { $ref: '#/components/schemas/EnteroPositivo' }
+        email: { type: string, format: email }
+        rol: { type: string, enum: [cooperativa] }
+        cooperativaId: { $ref: '#/components/schemas/EnteroPositivo' }
+    UsuarioComprador:
+      type: object
+      required: [id, email, rol, cooperativaId]
+      properties:
+        id: { $ref: '#/components/schemas/EnteroPositivo' }
+        email: { type: string, format: email }
+        rol: { type: string, enum: [comprador] }
+        cooperativaId: { type: 'null' }
+    SesionCreada:
+      type: object
+      required: [token, expiraEn, usuario]
+      properties:
+        token: { type: string }
+        expiraEn: { type: string, format: date-time }
+        usuario: { $ref: '#/components/schemas/Usuario' }
+    ProductoNuevo:
+      type: object
+      description: Otros campos, como cooperativaId, se ignoran. El nombre y la categoría se guardan sin espacios al inicio ni al final.
+      required: [nombre, precio, stock, categoria]
+      properties:
+        nombre: { type: string, minLength: 1, pattern: '\S' }
+        precio: { type: number, minimum: 0, maximum: 9999999999.99, multipleOf: 0.01 }
+        stock: { type: integer, minimum: 0, maximum: 2147483647 }
+        categoria: { type: string, minLength: 1, pattern: '\S' }
+    CambiosProducto:
+      type: object
+      description: Al menos uno de los campos. Otros campos, como cooperativaId, se ignoran.
+      minProperties: 1
+      properties:
+        nombre: { type: string, minLength: 1, pattern: '\S' }
+        precio: { type: number, minimum: 0, maximum: 9999999999.99, multipleOf: 0.01 }
+        stock: { type: integer, minimum: 0, maximum: 2147483647 }
+        categoria: { type: string, minLength: 1, pattern: '\S' }
+    PedidoCooperativa:
+      type: object
+      required: [id, estado, comprador, entregadoEn, total, items]
+      properties:
+        id: { $ref: '#/components/schemas/EnteroPositivo' }
+        estado:
+          type: string
+          enum: [recibido, preparado, entregado]
+        entregadoEn:
+          type: [string, 'null']
+          format: date-time
+          description: Fecha y hora de entrega. Es null hasta que el pedido pasa a entregado.
+        comprador:
+          type: [string, 'null']
+          format: email
+          description: Email del comprador. Es null en pedidos creados antes de HU-06.
+        total:
+          type: number
+          description: Suma de cantidad por precio unitario de cada ítem.
+        items:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/ItemPedidoCooperativa' }
+    ItemPedidoCooperativa:
+      type: object
+      required: [productoId, nombre, cantidad, precioUnitario]
+      properties:
+        productoId: { $ref: '#/components/schemas/EnteroPositivo' }
+        nombre: { type: string }
+        cantidad: { $ref: '#/components/schemas/EnteroPositivo' }
+        precioUnitario:
+          type: number
+          minimum: 0
+          description: Precio del producto en el momento de la compra.
+    VentasMes:
+      type: object
+      required: [mes, ventas, total, mensaje]
+      properties:
+        mes: { type: string, example: 2026-12 }
+        ventas:
+          type: array
+          items:
+            type: object
+            required: [productoId, nombre, unidades, importe]
+            properties:
+              productoId: { $ref: '#/components/schemas/EnteroPositivo' }
+              nombre: { type: string }
+              unidades: { $ref: '#/components/schemas/EnteroPositivo' }
+              importe: { type: number, minimum: 0 }
+        total: { type: number, minimum: 0 }
+        mensaje:
+          type: [string, 'null']
+          description: No hubo ventas en el mes. Es null cuando hay ventas.
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+  responses:
+    NoAutenticado:
+      description: Falta el token, no corresponde a una sesión o la sesión venció.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: Sesión ausente, inválida o vencida
+    ErrorInterno:
+      description: Error interno del servidor, por ejemplo una falla de la base de datos. El mensaje es genérico.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    SinPermiso:
+      description: La sesión es válida, pero el rol no puede usar esta ruta.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: Solo las cooperativas pueden usar esta ruta
+    NoEncontrado:
+      description: El producto no existe, fue dado de baja o pertenece a otra cooperativa. El cuerpo es el mismo en todos los casos.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: Producto no encontrado
