@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../hooks';
 import { TarjetaProducto } from '../catalogo/TarjetaProducto';
 import estilos from '../catalogo/Catalogo.module.css';
+import { AgregarStock } from './AgregarStock';
 import { AltaProducto } from './AltaProducto';
 import { FormularioProducto } from './FormularioProducto';
 import { cargarMisProductos, edicionCancelada, modificarProducto } from './gestionSlice';
@@ -12,10 +13,21 @@ export function Gestion({ token }: { token: string }) {
   const [pagina, setPagina] = useState(1);
   const [recarga, setRecarga] = useState(0);
   const [editando, setEditando] = useState<number | null>(null);
+  const [sumando, setSumando] = useState<number | null>(null);
+  const [stockAgregado, setStockAgregado] = useState<string | null>(null);
 
   function editar(id: number | null) {
     dispatch(edicionCancelada());
+    setStockAgregado(null);
+    setSumando(null);
     setEditando(id);
+  }
+
+  function sumarStock(id: number | null) {
+    dispatch(edicionCancelada());
+    setStockAgregado(null);
+    setEditando(null);
+    setSumando(id);
   }
 
   useEffect(() => {
@@ -30,6 +42,7 @@ export function Gestion({ token }: { token: string }) {
       {edicion.estado === 'guardado' && edicion.guardado && (
         <p role="status">Se guardaron los cambios de «{edicion.guardado.nombre}».</p>
       )}
+      {stockAgregado && <p role="status">{stockAgregado}</p>}
       {(estado === 'inicial' || estado === 'cargando') && <p role="status">Cargando productos…</p>}
       {estado === 'error' && <p role="alert">No pudimos cargar los productos de tu cooperativa.</p>}
       {estado === 'listo' && (
@@ -71,6 +84,26 @@ export function Gestion({ token }: { token: string }) {
                     <button type="button" aria-label={`Editar ${producto.nombre}`} onClick={() => editar(producto.id)}>
                       Editar
                     </button>
+                    {sumando === producto.id ? (
+                      <AgregarStock
+                        token={token}
+                        producto={producto}
+                        alGuardar={() => {
+                          setSumando(null);
+                          setStockAgregado(`Se actualizó el stock de «${producto.nombre}».`);
+                          setRecarga((actual) => actual + 1);
+                        }}
+                        alCancelar={() => sumarStock(null)}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        aria-label={`Agregar stock a ${producto.nombre}`}
+                        onClick={() => sumarStock(producto.id)}
+                      >
+                        Agregar stock
+                      </button>
+                    )}
                   </>
                 )}
               </li>

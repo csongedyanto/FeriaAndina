@@ -81,3 +81,11 @@ export function leerCambiosProducto(cuerpo: unknown): { cambios: Partial<Product
   }
   return { cambios };
 }
+
+const ERROR_UNIDADES = 'Las unidades deben ser un número entero mayor a 0';
+
+export function leerUnidades(cuerpo: unknown): { unidades: number } | { error: string } {
+  const unidades = aDatos(cuerpo)?.unidades;
+  if (!esStock(unidades) || unidades === 0) return { error: ERROR_UNIDADES };
+  return { unidades };
+}

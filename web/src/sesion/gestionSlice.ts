@@ -96,6 +96,33 @@ export const modificarProducto = createAsyncThunk<
   return 'error' in resultado ? rejectWithValue(resultado.error) : resultado;
 });
 
+export const agregarStock = createAsyncThunk<
+  Producto,
+  { token: string; id: number; unidades: number },
+  { rejectValue: string }
+>('gestion/agregarStock', async ({ token, id, unidades }, { dispatch, rejectWithValue }) => {
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(`/api/gestion/productos/${id}/stock`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ unidades }),
+    });
+  } catch {
+    return rejectWithValue('No pudimos conectar con el servidor.');
+  }
+  if (respuesta.status === 401) {
+    sessionStorage.removeItem(CLAVE_TOKEN);
+    dispatch(sesionVencida());
+    return rejectWithValue('Tu sesión venció.');
+  }
+  const datos: unknown = await respuesta.json().catch(() => undefined);
+  if (respuesta.ok && esProducto(datos)) return datos;
+  const mensaje = typeof datos === 'object' && datos !== null && 'error' in datos
+    && typeof datos.error === 'string' ? datos.error : 'No pudimos agregar el stock. Probá de nuevo.';
+  return rejectWithValue(mensaje);
+});
+
 type EstadoAlta = {
   estado: 'inactivo' | 'enviando' | 'error' | 'creado';
   error?: string;

@@ -371,3 +371,54 @@ describe('Edición de productos', () => {
     expect(screen.getByText('Stock: 2')).toBeTruthy();
   });
 });
+
+describe('Agregar stock', () => {
+  it('con 5 unidades, al sumar 3 envía una sola solicitud y el listado muestra 8', async () => {
+    const conCinco = { ...miel, stock: 5 };
+    let actual = conCinco;
+    let responder: (respuesta: Response) => void = () => {};
+    sessionStorage.setItem(CLAVE_TOKEN, TOKEN);
+    const api = simularApi({
+      'GET /api/sesiones/actual': () => Response.json({ usuario: cooperativa }),
+      'GET /api/gestion/productos': () => Response.json([actual]),
+      'POST /api/gestion/productos/5/stock': () => new Promise<Response>((resolver) => {
+        responder = resolver;
+      }),
+    });
+    renderizarApp();
+
+    fireEvent.click(await screen.findByRole('button', { name: `Agregar stock a ${miel.nombre}` }));
+    const formulario = within(screen.getByRole('form', { name: `Agregar stock a ${miel.nombre}` }));
+    expect(formulario.getByText('Stock actual: 5')).toBeTruthy();
+    fireEvent.change(formulario.getByLabelText('Unidades a sumar'), { target: { value: '3' } });
+    fireEvent.click(formulario.getByRole('button', { name: 'Sumar al stock' }));
+    fireEvent.click(formulario.getByRole('button', { name: 'Guardando…' }));
+
+    const envios = api.mock.calls.filter(([url]) => url === '/api/gestion/productos/5/stock');
+    expect(envios).toHaveLength(1);
+    expect(envios[0][1]?.body).toBe(JSON.stringify({ unidades: 3 }));
+    actual = { ...conCinco, stock: 8 };
+    responder(Response.json(actual));
+
+    expect(await screen.findByText(`Se actualizó el stock de «${miel.nombre}».`)).toBeTruthy();
+    expect(await screen.findByText(/Stock: 8/)).toBeTruthy();
+  });
+
+  it('no envía unidades que no son enteros positivos', async () => {
+    sessionStorage.setItem(CLAVE_TOKEN, TOKEN);
+    const api = simularApi({
+      'GET /api/sesiones/actual': () => Response.json({ usuario: cooperativa }),
+      'GET /api/gestion/productos': () => Response.json([miel]),
+    });
+    renderizarApp();
+
+    fireEvent.click(await screen.findByRole('button', { name: `Agregar stock a ${miel.nombre}` }));
+    const formulario = within(screen.getByRole('form', { name: `Agregar stock a ${miel.nombre}` }));
+    for (const valor of ['0', '-2', '1.5', '']) {
+      fireEvent.change(formulario.getByLabelText('Unidades a sumar'), { target: { value: valor } });
+      fireEvent.click(formulario.getByRole('button', { name: 'Sumar al stock' }));
+      expect((await formulario.findByRole('alert')).textContent).toBe('Ingresá un número entero mayor a 0.');
+    }
+    expect(api.mock.calls.some(([, opciones]) => opciones?.method === 'POST')).toBe(false);
+  });
+});

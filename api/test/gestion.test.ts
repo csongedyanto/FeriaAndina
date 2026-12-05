@@ -410,3 +410,60 @@ describe('PATCH /gestion/productos/{id}', () => {
     });
   }
 });
+
+function sumarStock(id: number | string, cuerpo: unknown, token?: string) {
+  const solicitud = request(app).post(`/gestion/productos/${id}/stock`);
+  return (token ? solicitud.set('Authorization', `Bearer ${token}`) : solicitud).send(cuerpo as object);
+}
+
+describe('POST /gestion/productos/{id}/stock', () => {
+  test('con 5 unidades, al agregar 3 quedan 8 y el catálogo lo muestra', async () => {
+    await db.query('UPDATE productos SET stock = 5 WHERE id = 1');
+
+    const respuesta = await sumarStock(1, { unidades: 3 }, await tokenDe('coop3@example.com')).expect(200);
+
+    assert.deepEqual(respuesta.body, { ...cayote, stock: 8 });
+    assert.equal((await filaDeProducto(1)).stock, 8);
+    const catalogo = await request(app).get('/productos?cooperativaId=3').expect(200);
+    assert.equal(catalogo.body.find((producto: { id: number }) => producto.id === 1).stock, 8);
+  });
+
+  test('responde 401 sin sesión y 403 con rol comprador, sin cambios', async () => {
+    await sumarStock(1, { unidades: 3 }).expect(401, NO_AUTENTICADO);
+    await sumarStock(1, { unidades: 3 }, await tokenDe('comprador@example.com')).expect(403, SIN_PERMISO);
+    assert.equal((await filaDeProducto(1)).stock, cayote.stock);
+  });
+
+  test('un producto de otra cooperativa y uno inexistente responden el mismo 404 sin cambios', async () => {
+    const token = await tokenDe('coop3@example.com');
+    const ajeno = await sumarStock(3, { unidades: 3, cooperativaId: 4 }, token).expect(404);
+    const inexistente = await sumarStock(999999, { unidades: 3 }, token).expect(404);
+    assert.deepEqual(ajeno.body, NO_ENCONTRADO);
+    assert.deepEqual(inexistente.body, NO_ENCONTRADO);
+    assert.equal((await filaDeProducto(3)).stock, poncho.stock);
+  });
+
+  test('dos sumas simultáneas no se pisan', async () => {
+    const token = await tokenDe('coop3@example.com');
+    await Promise.all([sumarStock(1, { unidades: 3 }, token), sumarStock(1, { unidades: 2 }, token)]);
+    assert.equal((await filaDeProducto(1)).stock, cayote.stock + 5);
+  });
+
+  for (const cuerpo of [{}, { unidades: 0 }, { unidades: -1 }, { unidades: 1.5 }, { unidades: '3' }, { unidades: null }, []]) {
+    test(`responde 400 sin cambios con ${JSON.stringify(cuerpo)}`, async () => {
+      await sumarStock(1, cuerpo, await tokenDe('coop3@example.com'))
+        .expect(400, { error: 'Las unidades deben ser un número entero mayor a 0' });
+      assert.equal((await filaDeProducto(1)).stock, cayote.stock);
+    });
+  }
+
+  test('responde 400 sin cambios si el stock resultante supera el máximo', async () => {
+    await sumarStock(1, { unidades: 2147483647 }, await tokenDe('coop3@example.com'))
+      .expect(400, { error: 'El stock resultante supera el máximo de 2147483647' });
+    assert.equal((await filaDeProducto(1)).stock, cayote.stock);
+  });
+
+  test('responde 400 con un id inválido', async () => {
+    await sumarStock('abc', { unidades: 1 }, await tokenDe('coop3@example.com')).expect(400, { error: 'id inválido' });
+  });
+});

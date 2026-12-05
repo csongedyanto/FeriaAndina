@@ -5,13 +5,14 @@ import {
   ID_MAXIMO,
 } from '../productos/productos.routes.js';
 import {
+  agregarStock,
   buscarProductoDeCooperativa,
   crearProducto,
   listarProductos,
   modificarProducto,
   type BaseProductos,
 } from '../productos/productos.servicio.js';
-import { leerCambiosProducto, leerProductoNuevo } from './producto.validacion.js';
+import { leerCambiosProducto, leerProductoNuevo, leerUnidades } from './producto.validacion.js';
 import { cooperativaDeSesion, exigirRol, exigirSesion } from '../sesiones/sesiones.routes.js';
 import type { BaseSesiones } from '../sesiones/sesiones.servicio.js';
 
@@ -58,6 +59,30 @@ export function crearRouterGestion(dbProductos: BaseProductos, dbSesiones: BaseS
     const producto = await buscarProductoDeCooperativa(dbProductos, cooperativaDeSesion(res), id);
     if (!producto) {
       res.status(404).json(NO_ENCONTRADO);
+      return;
+    }
+    res.json(producto);
+  });
+
+  router.post('/productos/:id/stock', async (req, res) => {
+    const id = leerId(req.params.id);
+    if (id === null) {
+      res.status(400).json({ error: 'id inválido' });
+      return;
+    }
+    const lectura = leerUnidades(req.body);
+    if ('error' in lectura) {
+      res.status(400).json({ error: lectura.error });
+      return;
+    }
+
+    const producto = await agregarStock(dbProductos, cooperativaDeSesion(res), id, lectura.unidades);
+    if (producto === null) {
+      res.status(404).json(NO_ENCONTRADO);
+      return;
+    }
+    if (producto === 'excede') {
+      res.status(400).json({ error: 'El stock resultante supera el máximo de 2147483647' });
       return;
     }
     res.json(producto);
